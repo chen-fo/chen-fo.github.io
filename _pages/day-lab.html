@@ -46,6 +46,10 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
       </div>
 
       <div class="requires-js">
+        <div id="catalog-tools" class="toolbar" hidden>
+          <button class="btn primary" id="catalog-add" type="button">Add recipe</button>
+          <button class="btn" id="catalog-edit" type="button" hidden>Edit selected recipe</button>
+        </div>
         <div id="filters" class="toolbar" role="group" aria-label="Filter projects" data-i18n-aria-label></div>
         <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials" data-i18n-placeholder data-i18n-aria-label>
         <div id="tiles" class="tiles" role="group" aria-label="Projects" data-i18n-aria-label></div>
