@@ -31,6 +31,9 @@
             {%- if site.linkedin_username -%}
             <a href="https://www.linkedin.com/in/{{ site.linkedin_username }}" title="LinkedIn"><i class="fab fa-linkedin"></i></a>
             {% endif %}
+            {%- if site.zhihu_url -%}
+            <a href="{{ site.zhihu_url | escape }}" title="知乎" aria-label="知乎"><i class="fab fa-zhihu" aria-hidden="true"></i></a>
+            {% endif %}
             {%- if site.twitter_username -%}
             <a href="https://twitter.com/{{ site.twitter_username }}" title="Twitter"><i class="fab fa-twitter"></i></a>
             {% endif %}

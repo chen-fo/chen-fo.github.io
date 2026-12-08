@@ -2,23 +2,30 @@
 layout: about
 title: about
 permalink: /
-subtitle: <a href='#'>Affiliations</a>. Address. Contacts. Moto. Etc.
+subtitle: 陈凡可
+description: Fanke Chen is a PhD student at Tongji University studying reinforcement learning in multi-agent systems and robot manipulation.
+keywords: Fanke Chen, 陈凡可, Tongji University, reinforcement learning, multi-agent systems, embodied intelligence, robot manipulation
 
 profile:
   align: right
-  address: >
-    <p>555 your office number</p>
-    <p>123 your address street</p>
-    <p>Your City, State 12345</p>
+  address: |
+    <p>Siping Campus, Tongji University</p>
+    <p>1239 Siping Road, Yangpu District</p>
+    <p>Shanghai 200092, China</p>
 
-news: true  # includes a list of news items
-latest_posts: true  # includes a list of the newest posts
-selected_papers: true # includes a list of papers marked as "selected={true}"
-social: true  # includes social icons at the bottom of the page
+social: true
+hide_footer_credits: true
 ---
 
-Write your biography here. Tell the world about yourself. Link to your favorite [subreddit](http://reddit.com).
+I started my PhD in Intelligent Science and Technology at Tongji University in September 2026. My advisor is Professor Yifeng Zeng at the State Key Laboratory of Autonomous Intelligent Unmanned Systems.
 
-Put your address / P.O. box / other info here. You can also disable any these elements by editing `profile` property of the YAML header of your `_pages/about.md`. Edit `_bibliography/papers.bib` and Jekyll will render your [publications page](/al-folio/publications/) automatically.
+My research interests are embodied intelligence and multi-agent reinforcement learning. In robot manipulation, I study how vision-language-action policies learn from human demonstrations and improve through interaction.
 
-Link to your social media connections, too. This theme is set up to use [Font Awesome icons](http://fortawesome.github.io/Font-Awesome/) and [Academicons](https://jpswalsh.github.io/academicons/), like the ones below. Add your Facebook, Twitter, LinkedIn, Google Scholar, or just disable all of them.
+## Publication
+
+**Fanke Chen** et al. “A Modular Framework with an Adaptive Momentum-based Evolutionary Strategy for Physics-Informed Neural Networks.” *IEEE Transactions on Evolutionary Computation*, 2026. [DOI: 10.1109/TEVC.2026.3676646](https://doi.org/10.1109/TEVC.2026.3676646)
+
+## Internships
+
+- **Shanghai Institute for Physical AI and Robotics** · Embodied AI Post-Training Algorithm Intern · October 2026–present
+- **XPENG, Robotics Center** · Embodied AI Algorithm Intern · October 2025–March 2026

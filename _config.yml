@@ -54,6 +54,7 @@ rss_icon: true
 # -----------------------------------------------------------------------------
 
 navbar_fixed: true
+navbar_compact: true # Show about, blog, and day lab in the navigation menu
 footer_fixed: true
 
 # Dimensions
@@ -78,6 +79,7 @@ gitlab_username: # your GitLab user name
 twitter_username: # your Twitter handle
 mastodon_username: # your mastodon instance+username in the format instance.tld/@username
 linkedin_username: fankechen07 # your LinkedIn user name
+zhihu_url: https://www.zhihu.com/people/01-3-68-56
 telegram_username: # your Telegram user name
 scholar_userid: # your Google Scholar ID
 semanticscholar_id: # your Semantic Scholar ID
@@ -105,8 +107,7 @@ facebook_id: # your facebook id
 youtube_id: # your youtube channel id (youtube.com/@<youtube_id>)
 discord_id: # your discord id (18-digit unique numerical identifier)
 
-contact_note: >
-  Feel free to reach me by email.
+contact_note: # Optional text below the contact icons on the about page
 
 # -----------------------------------------------------------------------------
 # Analytics and search engine verification
@@ -207,6 +208,7 @@ kramdown:
 include: ['_pages']
 exclude:
   - bin
+  - every-lab.html
   - Gemfile
   - Gemfile.lock
   - vendor
