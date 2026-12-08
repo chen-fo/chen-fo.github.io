@@ -1,0 +1,51 @@
+name: Day Lab community
+
+on:
+  issues:
+    types: [opened, edited, closed, reopened, deleted, transferred]
+  issue_comment:
+    types: [created, edited, deleted]
+  discussion:
+    types: [created, edited, deleted, category_changed]
+  discussion_comment:
+    types: [created, edited, deleted]
+  workflow_dispatch:
+
+# Each run reconstructs the feed and finds unprocessed owner decisions, including
+# events coalesced by this group while a previous synchronization was running.
+concurrency:
+  group: day-lab-community
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: read
+  discussions: read
+  actions: write
+
+jobs:
+  sync:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue && !github.event.issue.pull_request) ||
+      github.event.discussion
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Synchronize reviews and owner decisions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3; do
+            git fetch origin "$DEFAULT_BRANCH"
+            git checkout --force -B "$DEFAULT_BRANCH" FETCH_HEAD
+            if python3 bin/day-lab-community.py; then exit 0; fi
+            sleep "$((attempt * 2))"
+          done
+          exit 1

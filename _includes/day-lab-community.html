@@ -1,0 +1,58 @@
+{% assign community_repo = site.day_lab_discussions.repo %}
+<section id="day-lab-community" class="card" aria-labelledby="community-title" hidden
+         data-repo="{{ community_repo | escape }}"
+         data-feed="https://raw.githubusercontent.com/{{ community_repo | escape }}/day-lab-community/assets/data/day-lab-community.json">
+  <h2 id="community-title">Likes and comments</h2>
+  {% include day-lab-discussion.html %}
+  {% include day-lab-composer.html %}
+  <p id="community-status" class="muted" role="status"></p>
+  <ol id="community-comments" class="comment-list" aria-labelledby="community-title"></ol>
+  <div class="community-links">
+    <button id="community-refresh" class="community-source" type="button">Refresh comments</button>
+    <a id="community-source" class="community-source" target="_blank" rel="noopener"></a>
+    <a id="community-manage" class="community-source"></a>
+  </div>
+  <div id="catalog-tools" class="buttons" hidden>
+    <button class="btn" id="catalog-add" type="button">Add to main list</button>
+    <button class="btn" id="catalog-edit" type="button">Edit this recipe</button>
+  </div>
+</section>
+
+<dialog id="community-recipe" aria-labelledby="community-recipe-name">
+  <div class="cardheader">
+    <h2 id="community-recipe-name"></h2>
+    <button type="button" class="btn" id="community-close" autofocus>Close</button>
+  </div>
+  <div id="community-recipe-details"></div>
+  <form id="community-adopt" hidden>
+    <div class="field"><label for="community-adopt-name">Name in the main list</label>
+      <input id="community-adopt-name" required maxlength="100"></div>
+    <button class="btn primary" type="submit">Add to main list</button>
+    <div id="community-adoption-link" class="handoff-result" aria-live="polite"></div>
+  </form>
+</dialog>
+<dialog id="catalog-editor" aria-labelledby="catalog-editor-title">
+  <h2 id="catalog-editor-title"></h2>
+  <p class="muted catalog-owner-note"></p>
+  <form id="catalog-form">
+    <div class="formgrid">
+      <div class="field"><label for="catalog-name">Name</label><input id="catalog-name" maxlength="100" required></div>
+      <div class="field"><label for="catalog-emoji">Emoji</label><input id="catalog-emoji" maxlength="24" required></div>
+    </div>
+    <div class="field"><label for="catalog-category">Category</label>
+      <input id="catalog-category" list="catalog-categories" maxlength="60" required><datalist id="catalog-categories"></datalist>
+    </div>
+    <div class="field"><label for="catalog-ingredients">Materials and amounts</label>
+      <span id="catalog-material-hint" class="hint"></span>
+      <textarea id="catalog-ingredients" rows="4" aria-describedby="catalog-material-hint" required></textarea>
+    </div>
+    <div class="field"><label for="catalog-method">Method</label><textarea id="catalog-method" rows="4" maxlength="2500" required></textarea></div>
+    <div class="field"><label for="catalog-notes">Notes</label><textarea id="catalog-notes" rows="2" maxlength="1200"></textarea></div>
+    <div class="buttons form-actions">
+      <button class="btn primary" type="submit" id="catalog-submit"></button>
+      <button class="btn" type="button" id="catalog-cancel">Close</button>
+    </div>
+    <div id="catalog-handoff-link" class="handoff-result" aria-live="polite"></div>
+  </form>
+</dialog>
+<script src="{{ '/assets/js/day-lab-community.js' | relative_url }}" defer></script>

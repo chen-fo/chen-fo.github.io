@@ -1,0 +1,45 @@
+.community-source { text-decoration: none; }
+.community-links { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
+#community-refresh { padding: 0; border: 0; color: var(--green); background: transparent; }
+#community-refresh:disabled { color: var(--muted); }
+#community-manage { color: var(--muted); font-size: .84rem; }
+.community-source { display: inline-block; margin-top: 12px; }
+.community-source:hover { text-decoration: underline; }
+.comment-list { padding: 0; margin: 0; list-style: none; }
+.comment-list > li { padding-block: 13px; border-bottom: 1px solid var(--line); }
+.comment-list > li:first-child { margin-top: 8px; border-top: 1px solid var(--line); }
+.comment-list .comment-meta {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: .4em .75em;
+  color: var(--muted); font-size: .85rem;
+}
+.comment-meta strong { color: var(--ink); }
+.comment-meta a { color: inherit; }
+.comment-list p.comment-body { margin-top: 4px; white-space: pre-wrap; }
+.comment-attachment {
+  display: inline-flex; align-items: baseline; gap: 7px; max-width: 100%;
+  min-height: 36px; margin-top: 7px; padding: 5px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--tint); color: var(--green);
+  font-weight: 600; text-align: left; overflow-wrap: anywhere;
+}
+.comment-attachment::after { content: '›'; margin-inline-start: 4px; }
+.comment-attachment:hover { border-color: var(--green); }
+#community-recipe-details h3, #community-recipe-details .pill { margin-top: 14px; }
+#community-recipe-details p { margin-top: 5px; white-space: pre-line; }
+#community-recipe-details .ingredient { gap: 10px; }
+#community-adopt { border-top: 1px solid var(--line); margin-top: 18px; }
+#community-adopt .btn { margin-top: 12px; }
+.handoff-result:not(:empty), .catalog-owner-note { margin-top: 10px; }
+#community-status:empty, .comment-list:empty { display: none; }
+#day-lab-compose { margin-block: 14px; }
+#day-lab-compose > summary { width: fit-content; padding-block: 5px; }
+#day-lab-compose select {
+  display: block; width: 100%; min-width: 0; background: #fff; color: var(--ink);
+  border: 1px solid #cdd6c9; border-radius: 10px; padding: 10px 12px; font: inherit;
+}
+#day-lab-compose .comment-toggle { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+#day-lab-compose input[type="checkbox"] { display: inline-block; width: auto; accent-color: var(--green); }
+#day-lab-compose fieldset { min-width: 0; margin: 14px 0; padding: 0; border: 0; }
+#day-lab-compose textarea { resize: vertical; }
+@media (pointer: coarse) {
+  .comment-attachment { min-height: 44px; align-items: center; }
+}

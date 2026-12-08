@@ -14,6 +14,7 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
     <title>{{ page.title }} | {{ site.first_name }} {{ site.last_name }}</title>
     <link rel="canonical" href="{{ page.url | absolute_url }}">
     <link rel="stylesheet" href="{{ '/assets/css/day-lab.css' | relative_url }}">
+    <link rel="stylesheet" href="{{ '/assets/css/day-lab-community.css' | relative_url }}">
     <script src="{{ '/assets/js/day-lab-locale.js' | relative_url }}" defer></script>
     <noscript><style>.requires-js { display: none !important; }</style></noscript>
   </head>
@@ -39,9 +40,8 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
               <button type="button" lang="zh-CN" data-day-lab-language="zh-CN" aria-pressed="false">中文</button>
             </div>
           </div>
-          <p class="muted" data-i18n>A notebook for recipes and everyday DIY. Pick a project, try a different amount or method, and record how it turns out.</p>
+          <p class="muted" data-i18n>A notebook for recipes and everyday DIY. Choose a project, then share how it turned out or attach your own variation in a comment.</p>
         </div>
-        <button class="btn primary requires-js" id="newRecipe" type="button" data-i18n>+ Add project</button>
       </div>
 
       <div class="requires-js">
@@ -49,7 +49,7 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
         <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials" data-i18n-placeholder data-i18n-aria-label>
         <div id="tiles" class="tiles" role="group" aria-label="Projects" data-i18n-aria-label></div>
         <section id="detail" class="card" tabindex="-1" aria-label="Project details" data-i18n-aria-label></section>
-        {% include day-lab-discussion.html %}
+        {% include day-lab-community.html %}
       </div>
 
       <noscript>
@@ -58,10 +58,10 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
           <details class="card" lang="{{ language }}"{% if language == 'en' %} open{% endif %}>
             {% if language == 'en' %}
               <summary>English recipes</summary>
-              <p class="muted">Enable JavaScript to search projects and record trials.</p>
+              <p class="muted">Enable JavaScript to search recipes and join the discussion.</p>
             {% else %}
               <summary>中文配方</summary>
-              <p class="muted">启用 JavaScript 即可搜索项目、记录试验。</p>
+              <p class="muted">启用 JavaScript 即可搜索配方、参与讨论。</p>
             {% endif %}
             {% for project in site.data.day_lab %}
               {% if language == 'zh-CN' %}
@@ -85,54 +85,6 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
       </noscript>
 
     </main>
-
-    <dialog id="editor" aria-labelledby="editorTitle">
-      <h2 id="editorTitle">Add project</h2>
-      <p class="muted" data-i18n>Projects and trials you save here stay in this browser.</p>
-      <form id="recipeForm">
-        <div class="formgrid">
-          <div class="field">
-            <label for="recipeName" data-i18n>Project name</label>
-            <input id="recipeName" required maxlength="100" autocomplete="off">
-          </div>
-          <div class="field">
-            <label for="recipeEmoji" data-i18n>Emoji</label>
-            <input id="recipeEmoji" maxlength="24" placeholder="🧪">
-          </div>
-        </div>
-        <div class="field">
-          <label for="recipeKind" data-i18n>Category</label>
-          <input id="recipeKind" list="kindOptions" maxlength="60" required placeholder="Choose or enter a category" data-i18n-placeholder>
-          <datalist id="kindOptions">
-            <option value="Coffee"></option>
-            <option value="Tea"></option>
-            <option value="Matcha"></option>
-            <option value="Cocoa"></option>
-            <option value="Blends"></option>
-            <option value="Cooking"></option>
-            <option value="Home DIY"></option>
-            <option value="Gardening"></option>
-          </datalist>
-        </div>
-        <div class="field">
-          <label for="recipeIngredients" data-i18n>Materials and amounts</label>
-          <span id="amountHint" class="hint" data-i18n>Enter one item per line. Separate the material and amount with a colon.</span>
-          <textarea id="recipeIngredients" rows="4" required aria-describedby="amountHint" placeholder="Milk: 150 ml" data-i18n-placeholder></textarea>
-        </div>
-        <div class="field">
-          <label for="recipeSteps" data-i18n>Method</label>
-          <textarea id="recipeSteps" rows="3" required></textarea>
-        </div>
-        <div class="field">
-          <label for="recipeTip" id="tipLabel">Notes</label>
-          <textarea id="recipeTip" rows="2"></textarea>
-        </div>
-        <div class="buttons form-actions">
-          <button class="btn primary" type="submit">Save project</button>
-          <button class="btn" type="button" id="close" data-i18n>Cancel</button>
-        </div>
-      </form>
-    </dialog>
 
     <div id="notice" role="status"></div>
     <script id="lab-catalog" type="application/json">{{ site.data.day_lab | jsonify | replace: '<', '\u003c' }}</script>
