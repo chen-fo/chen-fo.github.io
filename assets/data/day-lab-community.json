@@ -1,5 +1,21 @@
 {
   "version": 1,
+  "community": {
+    "number": null,
+    "url": null,
+    "likes": 0,
+    "comments": [
+      {
+        "id": "DC_kwDOUGub1s4BNJ-V",
+        "url": "https://github.com/chen-fo/chen-fo.github.io/discussions/1#discussioncomment-20225941",
+        "createdAt": "2026-12-08T06:46:03Z",
+        "updatedAt": "2026-12-08T06:46:03Z",
+        "author": "xqc555",
+        "body": "where is scotland alice coffee",
+        "projectId": "base-8"
+      }
+    ]
+  },
   "threads": {
     "base-8": {
       "number": 1,
@@ -12,7 +28,8 @@
           "createdAt": "2026-12-08T06:46:03Z",
           "updatedAt": "2026-12-08T06:46:03Z",
           "author": "xqc555",
-          "body": "where is scotland alice coffee"
+          "body": "where is scotland alice coffee",
+          "projectId": "base-8"
         }
       ]
     },
