@@ -53,9 +53,9 @@
   };
 
   const labels = {
-    open: ['Open site assistant', '打开网站小助手'],
-    close: ['Close assistant', '关闭小助手'],
-    title: ['Site assistant', '网站小助手'],
+    open: ['Chat with Sprout', '和小芽聊天'],
+    close: ['Close chat', '关闭对话'],
+    title: ['Sprout', '小芽'],
     question: ['Your question', '你的问题'],
     placeholder: ['Ask about this site…', '问问这个网站…'],
     send: ['Send', '发送'],
@@ -67,10 +67,9 @@
     clear: ['New chat', '开始新对话'],
     messages: ['Conversation', '对话记录'],
     user: ['You', '你'],
-    assistant: ['Assistant', '小助手'],
-    welcome: ['Hi! Ask me about the website, Fanke’s research, or the recipes in Day Lab.', '你好！可以问我网站里有什么、站主的研究方向，或是生活实验室里的配方。'],
-    here: ['What is Day Lab?', '生活实验室是做什么的？'],
-    starter: ['What can I find here?', '这个网站有哪些内容？'],
+    welcome: ['I’m Sprout. I can help you find papers, blog posts, and Day Lab recipes or comments.', '我是小芽。想找论文、翻博客，或者看看 Day Lab 的配方和留言，都可以问我。'],
+    here: ['What recipes are in Day Lab?', 'Day Lab 有哪些配方？'],
+    starter: ['What does Fanke work on?', '站主在研究什么？'],
     signinNote: ['Sign in to get 10 messages per day.', '登录后每天可以发送 10 条消息。'],
     dataNotice: ['Highland API receives your recent messages and, when relevant, public Day Lab comments. This browser stores your chat history.', '近期对话会发送给 Highland API。问到 Day Lab 留言时，也会发送相关的公开评论。聊天记录保存在此浏览器。'],
     loading: ['Checking your session…', '正在检查登录状态…'],
@@ -155,7 +154,7 @@
       if (role === 'user') item.className = 'site-assistant-user';
       const speaker = document.createElement('span');
       speaker.className = 'site-assistant-sr';
-      speaker.textContent = (role === 'user' ? t('user') : t('assistant')) + ' ';
+      speaker.textContent = (role === 'user' ? t('user') : t('title')) + ' ';
       item.append(speaker);
       safeText(item, content);
       messageList.append(item);
@@ -384,6 +383,9 @@
   }
 
   function demo(question) {
+    if (/你是谁|你叫什么|你能做什么|介绍一下自己|who are you|your name|what can you do/i.test(question)) {
+      return t('welcome');
+    }
     if (/doi|研究|博士|论文|research|paper|phd/i.test(question)) {
       return zh() ? '站主在同济大学攻读博士，研究方向包括具身智能、多智能体和强化学习。论文列表在「关于我」页面。' :
         'Fanke is a PhD student at Tongji University. His research includes embodied intelligence and multi-agent reinforcement learning. See the About page for publications.';
@@ -392,8 +394,7 @@
       return zh() ? '生活实验室收录饮品配方和日常手作记录。你可以查看材料、用量和做法，也可以在公共评论区聊聊试做结果。' :
         'Day Lab is a notebook for recipes and everyday DIY. Look up ingredients, quantities and methods, or share how your version turned out in the community comments.';
     }
-    return zh() ? '这个网站有站主的个人介绍、论文、博客和生活实验室。你想先了解研究方向，还是看看生活实验室里的配方？' :
-      'The website has Fanke’s profile, papers, blog and Day Lab recipes. Would you like to ask about his research or what you can find in Day Lab?';
+    return t('welcome');
   }
 
   async function submit(event) {
