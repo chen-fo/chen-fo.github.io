@@ -30,8 +30,10 @@
 #community-adopt .btn { margin-top: 12px; }
 .handoff-result:not(:empty), .catalog-owner-note { margin-top: 10px; }
 #community-status:empty, .comment-list:empty { display: none; }
-#day-lab-compose { margin-block: 14px; }
-#day-lab-compose > summary { width: fit-content; padding-block: 5px; }
+.comment-composer { margin-block: 10px; }
+.comment-composer > summary { width: fit-content; padding-block: 5px; }
+#mention-options .btn { padding: 6px 10px; min-height: 36px; }
+#mention-status:empty, #comment-status:empty { display: none; }
 #day-lab-compose select {
   display: block; width: 100%; min-width: 0; background: #fff; color: var(--ink);
   border: 1px solid #cdd6c9; border-radius: 10px; padding: 10px 12px; font: inherit;

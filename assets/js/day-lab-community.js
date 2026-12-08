@@ -10,7 +10,7 @@
   const list = byId('community-comments');
   const dialog = byId('community-recipe');
   let projectId = null;
-  let threads = Object.create(null);
+  let community = {number: null, comments: []};
   let loaded = false;
   let failed = false;
   let pending;
@@ -36,10 +36,6 @@
     return node;
   }
 
-  function currentThread() {
-    return projectId && Object.hasOwn(threads, projectId) ? threads[projectId] : null;
-  }
-
   function discussionURL(value) {
     if (typeof value !== 'string') return null;
     try {
@@ -54,20 +50,19 @@
   }
 
   function reviewURL() {
-    const number = nativeCount?.number ?? currentThread()?.number;
+    const number = nativeCount?.number ?? community.number;
     if (Number.isSafeInteger(number) && number > 0) return repository + '/discussions/' + number;
     const url = new URL(repository + '/discussions');
-    url.searchParams.set('discussions_q', 'in:title "Day Lab recipe [' + projectId + ']"');
+    url.searchParams.set('discussions_q', 'in:title "Day Lab community"');
     return url.href;
   }
 
   function awaitingDiscussion() {
     if (!nativeCount || (!loaded && !failed)) return false;
-    const thread = currentThread();
-    if (nativeCount.count && thread?.number !== nativeCount.number) return true;
-    // Older Issue reviews share this list but aren't counted by giscus.
-    const discussion = repository + '/discussions/' + thread?.number + '#';
-    const count = thread?.comments.filter(comment => comment.url?.startsWith(discussion)).length ?? 0;
+    if (nativeCount.count && community.number !== nativeCount.number) return true;
+    // Only comments and replies from the shared Discussion count towards its giscus total.
+    const discussion = repository + '/discussions/' + nativeCount.number + '#';
+    const count = community.comments.filter(comment => comment.url?.startsWith(discussion)).length;
     return nativeCount.count !== count;
   }
 
@@ -159,8 +154,16 @@
         meta.append(link);
       } else meta.append(time);
     }
+    if (comment.projectId) {
+      const recipeLink = window.dayLabMentions.recipeLink(comment.projectId);
+      if (recipeLink) meta.append(recipeLink);
+    }
     item.append(meta);
-    if (comment.body) item.append(element('p', comment.body, 'comment-body'));
+    if (comment.body) {
+      const body = element('p', null, 'comment-body');
+      body.append(window.dayLabMentions.renderBody(comment.body));
+      item.append(body);
+    }
     if (comment.recipe) {
       const attachment = element('button', null, 'comment-attachment');
       attachment.dataset.commentId = comment.id;
@@ -177,13 +180,10 @@
   }
 
   function render() {
-    panel.hidden = !projectId;
-    if (!projectId) return;
-    const thread = currentThread();
     const link = byId('community-source');
     link.href = reviewURL();
     link.textContent = label('View reviews on GitHub', '在 GitHub 上查看评价');
-    byId('community-title').textContent = locale.text('Likes and comments');
+    byId('community-title').textContent = label('Community comments', '公共评论区');
     const manageLink = byId('community-manage');
     const manageURL = new URL(location.href);
     manageURL.searchParams.delete('manage');
@@ -194,7 +194,7 @@
     byId('catalog-tools').hidden = !isManaging();
     byId('catalog-add').textContent = label('Add to main list', '新增主配方');
     byId('catalog-edit').textContent = label('Edit this recipe', '编辑本配方');
-    const comments = thread?.comments || [];
+    const comments = community.comments;
     list.replaceChildren(...comments.map(renderComment));
     let status = '';
     if (!loaded && !failed) status = label('Loading comments…', '正在载入留言…');
@@ -209,15 +209,37 @@
     if (dialog.open) renderDialog();
   }
 
-  async function readThreads(url, headers = {}) {
+  function readCommunity(data) {
+    if (data.version !== 1) throw new Error('Unexpected community feed');
+    if (Array.isArray(data.community?.comments)) return data.community;
+    // An old cached feed can still contain only the per-recipe threads.
+    if (!data.threads || typeof data.threads !== 'object') throw new Error('Unexpected community feed');
+    const comments = new Map();
+    for (const recipe of catalog) {
+      const thread = data.threads[recipe.id];
+      for (const item of thread?.comments || []) {
+        if (!comments.has(item.id)) comments.set(item.id, {...item, projectId: recipe.id});
+      }
+    }
+    const byDate = (a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+    return {number: null, comments: [...comments.values()].sort(byDate)};
+  }
+
+  async function fetchCommunity(url, headers = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
       const response = await fetch(url, {headers, cache: 'no-cache', credentials: 'omit', signal: controller.signal});
       if (!response.ok) throw new Error('Community feed is unavailable');
       const data = await response.json();
-      if (data.version !== 1 || !data.threads || typeof data.threads !== 'object') throw new Error('Unexpected community feed');
-      return data.threads;
+      const result = readCommunity(data);
+      const counts = {};
+      for (const recipe of catalog) {
+        const likes = data.threads?.[recipe.id]?.likes;
+        if (Number.isSafeInteger(likes) && likes >= 0) counts[recipe.id] = likes;
+      }
+      document.dispatchEvent(new CustomEvent('day-lab:reaction-counts', {detail: {counts}}));
+      return result;
     } finally {
       clearTimeout(timer);
     }
@@ -232,12 +254,12 @@
         const url = new URL(panel.dataset.feed);
         if (bypassCache) url.searchParams.set('refresh', String(lastRequest));
         try {
-          threads = await readThreads(url);
+          community = await fetchCommunity(url);
         } catch {
           const api = new URL('https://api.github.com/repos/' + panel.dataset.repo + '/contents/assets/data/day-lab-community.json');
           api.searchParams.set('ref', 'day-lab-community');
           if (bypassCache) api.searchParams.set('refresh', String(lastRequest));
-          threads = await readThreads(api, {Accept: 'application/vnd.github.raw+json'});
+          community = await fetchCommunity(api, {Accept: 'application/vnd.github.raw+json'});
         }
         loaded = true;
         failed = false;
@@ -375,19 +397,17 @@
     render();
   });
   document.addEventListener('day-lab:select', event => {
-    const next = event.detail.projectId;
-    if (next === projectId) return;
-    if (dialog.open) dialog.close();
-    cancelSync();
-    syncAttempt = 0;
-    nativeCount = null;
-    projectId = next;
-    render();
-    if (projectId && !loaded && !pending) refresh();
+    projectId = event.detail.projectId;
+    byId('catalog-edit').hidden = !projectId;
+    if (manage) {
+      const exitURL = new URL(location.href);
+      exitURL.searchParams.delete('manage');
+      byId('community-manage').href = exitURL.href;
+    }
   });
   document.addEventListener('day-lab:discussion-count', event => {
-    const {projectId: selected, number, count} = event.detail || {};
-    if (!projectId || selected !== projectId || !Number.isSafeInteger(count) || count < 0) return;
+    const {number, count} = event.detail || {};
+    if (!Number.isSafeInteger(count) || count < 0) return;
     if (number === null ? count !== 0 : !Number.isSafeInteger(number) || number <= 0) return;
     if (nativeCount?.number === number && nativeCount.count === count) return;
     nativeCount = {number, count};
@@ -398,7 +418,9 @@
   });
   document.addEventListener('day-lab:language', render);
   document.addEventListener('visibilitychange', () => {
-    if (projectId && !document.hidden && Date.now() - lastRequest >= 15000) refresh(true);
+    if (!document.hidden && Date.now() - lastRequest >= 15000) refresh(true);
     scheduleSync();
   });
+  render();
+  refresh();
 })();

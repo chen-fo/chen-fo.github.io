@@ -13,9 +13,6 @@
   const labels = [...composer.querySelectorAll('[data-comment-zh]')].map(node => [node, node.textContent]);
   const publicRecipes = JSON.parse(byId('lab-catalog').textContent);
   const categories = [...new Set([...publicRecipes.map(recipe => recipe.kind), 'Coffee', 'Tea', 'Matcha', 'Cocoa', 'Blends', 'Cooking', 'Home DIY', 'Gardening'])];
-  const fields = ['template', 'name', 'emoji', 'category', 'materials', 'steps', 'notes'];
-  const drafts = new Map();
-  let projectId = null;
   let copied = false;
 
   function marker(data) {
@@ -102,19 +99,6 @@
     for (const input of form.elements) input.setCustomValidity?.('');
   }
 
-  function selectProject(event) {
-    const next = event.detail.projectId;
-    if (next === projectId) return;
-    if (projectId) drafts.set(projectId, { open: composer.open, values: fields.map(name => field(name).value) });
-    projectId = next;
-    form.reset();
-    const draft = drafts.get(next);
-    if (draft) fields.forEach((name, index) => { field(name).value = draft.values[index]; });
-    composer.open = Boolean(draft?.open);
-    for (const input of form.elements) input.setCustomValidity?.('');
-    clearTransfer();
-  }
-
   function invalid(name, english, chinese) {
     const input = field(name);
     input.setCustomValidity(translate(english, chinese));
@@ -151,10 +135,8 @@
   });
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (!projectId) return;
     const recipe = readAttachment();
     if (!recipe) return;
-    const source = projectId;
     const data = JSON.stringify({ type: 'attachment', lang: locale.language, recipe }, null, 2);
     // JSON escapes keep recipe text reversible and the Markdown HTML comment intact.
     const escaped = data.replace(/[<>&]/g, char => ({ '<': '\\u003c', '>': '\\u003e', '&': '\\u0026' })[char])
@@ -163,14 +145,12 @@
     try {
       await navigator.clipboard.writeText(attachment);
     } catch {
-      if (source !== projectId) return;
       field('manual').hidden = false;
       field('transfer').value = attachment;
       field('transfer').focus();
       field('transfer').select();
       return;
     }
-    if (source !== projectId) return;
     clearTransfer();
     copied = true;
     composer.open = false;
@@ -178,6 +158,5 @@
     composer.querySelector('summary').focus({ preventScroll: true });
     byId('recipe-thread')?.scrollIntoView({ block: 'nearest' });
   });
-  document.addEventListener('day-lab:select', selectProject);
   document.addEventListener('day-lab:language', translateForm);
 })();

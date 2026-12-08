@@ -132,6 +132,8 @@ textarea { resize: vertical; }
 }
 .card { margin-top: 18px; padding: clamp(16px, 3.5vw, 24px); box-shadow: 0 7px 24px #30453208; }
 #detail:empty { display: none; }
+#recipe-likes { margin-top: 14px; }
+#recipe-likes > summary { width: fit-content; padding-block: 4px; }
 .cardheader, .ingredient { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .cardheader { flex-wrap: wrap; align-items: center; }
 .cardheader .name { font-size: 1.25rem; }
