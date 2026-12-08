@@ -15,6 +15,10 @@
   let failed = false;
   let pending;
   let lastRequest = 0;
+  let nativeCount = null;
+  let syncTimer = null;
+  let syncAttempt = 0;
+  const syncDelays = [1500, 3500, 7000, 12000, 20000, 30000, 45000];
   let openedComment = null;
   let manage = new URL(location.href).searchParams.get('manage') === '1';
   let viewer = null;
@@ -49,10 +53,40 @@
     return null;
   }
 
-  function reviewSearch() {
-    const url = new URL(repository + '/issues');
-    url.searchParams.set('q', 'is:issue is:open in:title "Day Lab review [' + projectId + ']"');
+  function reviewURL() {
+    const number = nativeCount?.number ?? currentThread()?.number;
+    if (Number.isSafeInteger(number) && number > 0) return repository + '/discussions/' + number;
+    const url = new URL(repository + '/discussions');
+    url.searchParams.set('discussions_q', 'in:title "Day Lab recipe [' + projectId + ']"');
     return url.href;
+  }
+
+  function awaitingDiscussion() {
+    if (!nativeCount || (!loaded && !failed)) return false;
+    const thread = currentThread();
+    if (nativeCount.count && thread?.number !== nativeCount.number) return true;
+    // Older Issue reviews share this list but aren't counted by giscus.
+    const discussion = repository + '/discussions/' + thread?.number + '#';
+    const count = thread?.comments.filter(comment => comment.url?.startsWith(discussion)).length ?? 0;
+    return nativeCount.count !== count;
+  }
+
+  function cancelSync() {
+    clearTimeout(syncTimer);
+    syncTimer = null;
+  }
+
+  function scheduleSync() {
+    if (!awaitingDiscussion() || document.hidden) {
+      cancelSync();
+      return;
+    }
+    if (pending || syncTimer !== null || syncAttempt >= syncDelays.length) return;
+    syncTimer = setTimeout(() => {
+      syncTimer = null;
+      syncAttempt++;
+      refresh(true);
+    }, syncDelays[syncAttempt]);
   }
 
   function openRecipe(comment) {
@@ -147,7 +181,7 @@
     if (!projectId) return;
     const thread = currentThread();
     const link = byId('community-source');
-    link.href = reviewSearch();
+    link.href = reviewURL();
     link.textContent = label('View reviews on GitHub', '在 GitHub 上查看评价');
     byId('community-title').textContent = locale.text('Likes and comments');
     const manageLink = byId('community-manage');
@@ -165,6 +199,11 @@
     let status = '';
     if (!loaded && !failed) status = label('Loading comments…', '正在载入留言…');
     else if (failed) status = label('Could not refresh comments. You can also read them on GitHub.', '暂时无法更新留言，你也可以前往 GitHub 查看。');
+    else if (awaitingDiscussion()) {
+      status = syncAttempt < syncDelays.length || pending
+        ? label('Syncing comments from the discussion…', '正在同步讨论中的留言…')
+        : label('Comments are still syncing. Try refreshing the list in a moment.', '留言还在同步，稍后可以刷新列表。');
+    }
     else if (!comments.length) status = label('No comments yet.', '还没有留言。');
     byId('community-status').textContent = status;
     if (dialog.open) renderDialog();
@@ -195,8 +234,9 @@
         try {
           threads = await readThreads(url);
         } catch {
-          const api = 'https://api.github.com/repos/' + panel.dataset.repo +
-            '/contents/assets/data/day-lab-community.json?ref=day-lab-community';
+          const api = new URL('https://api.github.com/repos/' + panel.dataset.repo + '/contents/assets/data/day-lab-community.json');
+          api.searchParams.set('ref', 'day-lab-community');
+          if (bypassCache) api.searchParams.set('refresh', String(lastRequest));
           threads = await readThreads(api, {Accept: 'application/vnd.github.raw+json'});
         }
         loaded = true;
@@ -206,6 +246,7 @@
       } finally {
         pending = null;
         byId('community-refresh').disabled = false;
+        scheduleSync();
         render();
       }
     })();
@@ -337,12 +378,27 @@
     const next = event.detail.projectId;
     if (next === projectId) return;
     if (dialog.open) dialog.close();
+    cancelSync();
+    syncAttempt = 0;
+    nativeCount = null;
     projectId = next;
     render();
     if (projectId && !loaded && !pending) refresh();
   });
+  document.addEventListener('day-lab:discussion-count', event => {
+    const {projectId: selected, number, count} = event.detail || {};
+    if (!projectId || selected !== projectId || !Number.isSafeInteger(count) || count < 0) return;
+    if (number === null ? count !== 0 : !Number.isSafeInteger(number) || number <= 0) return;
+    if (nativeCount?.number === number && nativeCount.count === count) return;
+    nativeCount = {number, count};
+    cancelSync();
+    syncAttempt = 0;
+    scheduleSync();
+    render();
+  });
   document.addEventListener('day-lab:language', render);
   document.addEventListener('visibilitychange', () => {
     if (projectId && !document.hidden && Date.now() - lastRequest >= 15000) refresh(true);
+    scheduleSync();
   });
 })();

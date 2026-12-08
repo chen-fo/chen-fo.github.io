@@ -29,15 +29,12 @@
     'Project copied to clipboard.': '项目内容已复制到剪贴板。',
     'Select the text in the project details to copy it manually.': '请选中项目详情中的文字，手动复制。',
     'Contributed by': '配方来自',
-    'Reactions': '点赞',
-    'Give this recipe a reaction on GitHub.': '通过 GitHub 给这个配方点赞。',
     'Likes and comments': '点赞与留言',
     'Find this discussion on GitHub': '在 GitHub 上查找这条讨论',
     'Open this discussion on GitHub': '在 GitHub 上查看这条讨论',
-    'Open this recipe on the website to react.': '在网站上打开这个配方即可点赞。',
+    'Open this recipe on the website to comment.': '在网站上打开这个配方即可留言。',
     'Open this recipe on the website': '在网站上打开这个配方',
-    'Reactions could not load. Open the discussion on GitHub to react.': '点赞区加载失败，你可以前往 GitHub 讨论区点赞。',
-    'Reactions are unavailable. Open the discussion on GitHub to react.': '点赞区暂时不可用，你可以前往 GitHub 讨论区点赞。',
+    'The comment editor could not load. You can open the discussion on GitHub.': '评论框加载失败，你可以前往 GitHub 查看讨论。',
   };
 
   const categories = {

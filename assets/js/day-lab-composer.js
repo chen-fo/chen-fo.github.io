@@ -3,10 +3,8 @@
 
   const byId = id => document.getElementById(id);
   const composer = byId('day-lab-compose');
-  const form = byId('day-lab-comment-form');
+  const form = byId('day-lab-attachment-form');
   const field = name => byId('comment-' + name);
-  const attachment = field('attachment');
-  const attach = field('attach');
   const template = field('template');
   const category = field('category');
   const status = field('status');
@@ -15,9 +13,10 @@
   const labels = [...composer.querySelectorAll('[data-comment-zh]')].map(node => [node, node.textContent]);
   const publicRecipes = JSON.parse(byId('lab-catalog').textContent);
   const categories = [...new Set([...publicRecipes.map(recipe => recipe.kind), 'Coffee', 'Tea', 'Matcha', 'Cocoa', 'Blends', 'Cooking', 'Home DIY', 'Gardening'])];
-  const fields = ['review', 'template', 'name', 'emoji', 'category', 'materials', 'steps', 'notes'];
+  const fields = ['template', 'name', 'emoji', 'category', 'materials', 'steps', 'notes'];
   const drafts = new Map();
   let projectId = null;
+  let copied = false;
 
   function marker(data) {
     const bytes = new TextEncoder().encode(JSON.stringify(data));
@@ -25,22 +24,20 @@
     return '<!-- day-lab:v1 ' + base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + ' -->';
   }
 
-  // GitHub authenticates the author and asks them to confirm before anything is public.
+  // Only the catalog owner uses the GitHub issue handoff.
   function issue(title, body, hostElement) {
     const url = new URL(composer.dataset.issuesUrl);
     url.searchParams.set('title', title);
     url.searchParams.set('body', body);
     hostElement.replaceChildren();
+    if (url.href.length <= 7000) {
+      window.location.assign(url.href);
+      return;
+    }
     const link = document.createElement('a');
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = translate('Open GitHub to confirm', '打开 GitHub 确认发表');
-    if (url.href.length <= 7000) {
-      link.href = url.href;
-      hostElement.append(link);
-      link.click();
-      return;
-    }
     url.searchParams.delete('body');
     link.href = url.href;
     const instructions = document.createElement('p');
@@ -81,10 +78,15 @@
       ...categories.map(value => new Option(locale.category(value), value)));
     template.value = selected;
     category.value = kind;
+    status.textContent = copied ? translate('Attachment copied. Paste it at the end of your comment, then post.',
+      '附件已复制。请粘贴到评论末尾，然后点击发表。') : '';
   }
 
-  function showAttachment() {
-    attachment.hidden = attachment.disabled = !attach.checked;
+  function clearTransfer() {
+    copied = false;
+    field('manual').hidden = true;
+    field('transfer').value = '';
+    status.textContent = '';
   }
 
   function loadTemplate() {
@@ -96,25 +98,21 @@
     field('materials').value = recipe?.ingredients.map(row => row.join(translate(': ', '：'))).join('\n') || '';
     field('steps').value = recipe?.steps || '';
     field('notes').value = recipe?.tip || '';
-    for (const input of attachment.querySelectorAll('input, textarea, select')) input.setCustomValidity('');
+    clearTransfer();
+    for (const input of form.elements) input.setCustomValidity?.('');
   }
 
   function selectProject(event) {
     const next = event.detail.projectId;
     if (next === projectId) return;
-    if (projectId && (composer.open || field('review').value || attach.checked || field('name').value)) {
-      drafts.set(projectId, { open: composer.open, attached: attach.checked,
-        values: fields.map(name => field(name).value) });
-    } else drafts.delete(projectId);
+    if (projectId) drafts.set(projectId, { open: composer.open, values: fields.map(name => field(name).value) });
     projectId = next;
     form.reset();
     const draft = drafts.get(next);
     if (draft) fields.forEach((name, index) => { field(name).value = draft.values[index]; });
     composer.open = Boolean(draft?.open);
-    attach.checked = Boolean(draft?.attached);
-    showAttachment();
-    for (const input of form.querySelectorAll('input, textarea, select')) input.setCustomValidity('');
-    status.textContent = '';
+    for (const input of form.elements) input.setCustomValidity?.('');
+    clearTransfer();
   }
 
   function invalid(name, english, chinese) {
@@ -146,28 +144,39 @@
   }
 
   translateForm();
-  showAttachment();
-  attach.addEventListener('change', showAttachment);
   template.addEventListener('change', loadTemplate);
   form.addEventListener('input', event => {
     event.target.setCustomValidity('');
-    status.textContent = '';
+    clearTransfer();
   });
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!projectId) return;
-    const review = field('review').value.trim();
-    if (!review) return invalid('review', 'Write a review first.', '请先写下评价。');
-    if (/<!--\s*day-lab:/i.test(review)) {
-      return invalid('review', 'Remove the reserved Day Lab marker from your review.', '请删除评价中的 Day Lab 保留标记。');
+    const recipe = readAttachment();
+    if (!recipe) return;
+    const source = projectId;
+    const data = JSON.stringify({ type: 'attachment', lang: locale.language, recipe }, null, 2);
+    // JSON escapes keep recipe text reversible and the Markdown HTML comment intact.
+    const escaped = data.replace(/[<>&]/g, char => ({ '<': '\\u003c', '>': '\\u003e', '&': '\\u0026' })[char])
+      .replace(/--/g, '\\u002d\\u002d');
+    const attachment = '\n\n<!-- day-lab:recipe-v1\n' + escaped + '\n-->\n\n';
+    try {
+      await navigator.clipboard.writeText(attachment);
+    } catch {
+      if (source !== projectId) return;
+      field('manual').hidden = false;
+      field('transfer').value = attachment;
+      field('transfer').focus();
+      field('transfer').select();
+      return;
     }
-    let body = review;
-    if (attach.checked) {
-      const recipe = readAttachment();
-      if (!recipe) return;
-      body += '\n\n' + marker({ type: 'attachment', lang: locale.language, recipe });
-    }
-    issue('Day Lab review [' + projectId + ']', body, status);
+    if (source !== projectId) return;
+    clearTransfer();
+    copied = true;
+    composer.open = false;
+    translateForm();
+    composer.querySelector('summary').focus({ preventScroll: true });
+    byId('recipe-thread')?.scrollIntoView({ block: 'nearest' });
   });
   document.addEventListener('day-lab:select', selectProject);
   document.addEventListener('day-lab:language', translateForm);

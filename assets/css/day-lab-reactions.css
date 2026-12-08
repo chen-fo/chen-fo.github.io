@@ -1,7 +1,7 @@
 @import url("https://giscus.app/themes/light.css");
 
-/* Day Lab renders the comment list and its recipe attachments outside this frame. */
-.gsc-comments { display: none; }
+/* Giscus handles sign-in and posting. Day Lab renders the synchronized comment list. */
+.gsc-header, .gsc-timeline { display: none; }
 .gsc-main { padding: 0; }
-.gsc-reactions { margin: 0; }
-.gsc-main:has(.gsc-reactions-menu[open]) { padding-bottom: 9rem; }
+.gsc-reactions { margin: 0 0 1rem; }
+.gsc-comment-box-textarea { max-height: 18rem; overflow-y: auto; }
