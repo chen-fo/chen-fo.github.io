@@ -159,6 +159,54 @@ test('legacy login still works while shared sign-in is unconfigured', async t =>
   assert.ok(calls.every(call => call.url.href !== githubApi + '/graphql'));
 });
 
+test('bare greetings and identity questions introduce Sprout in the visitor’s language', async t => {
+  const {login, request, calls} = fixture(t, {settings: appSettings});
+  const greeting = {language: 'en', messages: [{role: 'user', content: '你好！'}]};
+  assert.equal((await request('/chat', {data: greeting})).status, 401);
+  const {session: {token}} = await login();
+  const before = calls.length;
+
+  const chinese = await request('/chat', {token, data: greeting});
+  assert.equal(chinese.status, 200);
+  const chineseReply = await chinese.json();
+  assert.equal(chineseReply.answer, '嗨，我是小芽 🌱');
+  assert.equal(chineseReply.remaining, 9);
+
+  const english = await request('/chat', {token, data: {
+    language: 'zh-CN', messages: [{role: 'user', content: 'Hello!'}]
+  }});
+  assert.equal(english.status, 200);
+  assert.equal((await english.json()).answer, 'Hi, I’m Sprout 🌱');
+
+  const identity = await request('/chat', {token, data: {
+    language: 'zh-CN', messages: [{role: 'user', content: '你是谁？'}]
+  }});
+  assert.equal(identity.status, 200);
+  const identityReply = await identity.json();
+  assert.match(identityReply.answer, /小芽/);
+  assert.match(identityReply.answer, /机器人/);
+  assert.equal(identityReply.remaining, 7);
+  assert.equal(calls.length, before);
+});
+
+test('compound greetings and personal response preferences still reach the model', async t => {
+  const {login, request, calls} = fixture(t, {settings: appSettings});
+  const {session: {token}} = await login();
+  for (const [content, preferences] of [
+    ['你好，Day Lab 有哪些配方？', undefined],
+    ['你好', '请用正式语气，不用表情。']
+  ]) {
+    const response = await request('/chat', {token, data: {
+      language: 'zh-CN', messages: [{role: 'user', content}], preferences
+    }});
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).answer, 'Chat is working.');
+  }
+  const requests = calls.filter(call => call.url.href === modelUrl);
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].options.body, /请用正式语气，不用表情。/);
+});
+
 test('a session issued before enabling shared sign-in can chat but cannot write a comment', async t => {
   const {login, chat, request, calls, env} = fixture(t, {
     settings: {...appSettings, SITE_DISCUSSIONS_ENABLED: 'false'}

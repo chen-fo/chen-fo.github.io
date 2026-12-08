@@ -329,6 +329,19 @@ async function authenticated(request, env, settings) {
   return {viewer, identity, row};
 }
 
+function sproutIntroduction(question) {
+  const text = question.replace(/[\s!?！？.。~～👋🌱]+$/u, '');
+  if (/^(?:你好呀?|您好|嗨|哈[喽啰]|嘿)(?:[\s,，]*小芽)?$/u.test(text)) return '嗨，我是小芽 🌱';
+  if (/^(?:hi|hello|hey)(?:[\s,]+sprout)?$/iu.test(text)) return 'Hi, I’m Sprout 🌱';
+  if (/^(?:请问[，,\s]*)?(?:你是谁|你叫什么(?:名字)?)[呀啊呢]?$/u.test(text)) {
+    return '我是小芽，住在网站右下角的小机器人 🌱';
+  }
+  if (/^(?:who are you|what(?:['’]s| is) your name)$/iu.test(text)) {
+    return 'I’m Sprout, the little robot in the corner of this site 🌱';
+  }
+  return '';
+}
+
 function readChat({messages, recipeId, pagePath, language, preferences}) {
   if (!Array.isArray(messages) || messages.length % 2 !== 1 || messages.length > 9) throw invalid();
   const turns = messages.map((message, index) => {
@@ -344,11 +357,13 @@ function readChat({messages, recipeId, pagePath, language, preferences}) {
       !/^\/(?!\/)[^?#[\]\\\x00-\x20]*$/.test(pagePath))) throw invalid();
   if (language !== 'en' && language !== 'zh-CN') throw invalid();
   const questions = turns.filter(turn => turn.role === 'user').slice(-3).map(turn => turn.content);
-  if (preferences?.trim()) {
+  const responseStyle = preferences?.trim();
+  if (responseStyle) {
     const last = turns.at(-1);
-    last.content = 'My answer preferences:\n' + preferences.trim() + '\n\nMy question:\n' + last.content;
+    last.content = 'My answer preferences:\n' + responseStyle + '\n\nMy question:\n' + last.content;
   }
-  return {pagePath, recipeId, language, questions, turns};
+  const introduction = responseStyle ? '' : sproutIntroduction(questions.at(-1));
+  return {pagePath, recipeId, language, questions, turns, introduction};
 }
 
 function providerSettings(env) {
@@ -410,15 +425,16 @@ function citeComments(answer, entries, language) {
 async function complete(env, endpoint, {site, community}, language, turns) {
   const instruction = [
     'You are Sprout (小芽 in Chinese), the small fictional robot that helps people find their way around Fanke Chen’s personal site. ' +
-      'Refer to Fanke in the third person. If asked what you are, briefly say you are the site’s AI guide. ' +
+      'Refer to Fanke in the third person. When someone only greets you or asks who you are, say your name in a warm, short line. ' +
+      'In Chinese, “嗨，我是小芽” is a natural hello. Save a rundown of what you do for when someone asks. ' +
       'Do not claim personal memories, experiences, or the ability to make changes or post on the visitor’s behalf.',
     'Help visitors find Fanke’s research, papers, blog posts, and Day Lab recipes and public comments. ' +
       'Use the site reference for factual claims and link to the relevant page or comment when it helps. ' +
       'Say plainly when you cannot find something. Label any general suggestion as an idea and keep it separate from what the site or commenters actually say. ' +
-      'Briefly answer greetings. If the topic is unrelated to the site, say what you can help with.',
+      'If the topic is unrelated to the site, say what you can help with.',
     'Start with the answer. Use everyday words and short sentences, with one short paragraph for a simple question. ' +
       'Keep exact names, quantities and conditions when they matter. Use plain text with Markdown links, and a short list when the content calls for it. ' +
-      'Skip stock praise, introductions, forced jokes, repeated summaries and automatic follow-up questions. ' +
+      'Skip stock praise, formal openings, forced jokes, repeated summaries and automatic follow-up questions. ' +
       'Ask a short clarifying question only if the missing detail matters. In Chinese, use natural spoken phrasing and avoid stock lines such as “很高兴为您解答”, “总的来说” and “希望这对你有帮助”.',
     'Match the language of the visitor’s latest question unless they request another one. If the language is unclear, use ' +
       (language === 'zh-CN' ? 'Simplified Chinese.' : 'English.') +
@@ -468,11 +484,12 @@ async function complete(env, endpoint, {site, community}, language, turns) {
 }
 
 async function chat(request, env, settings, viewer) {
-  const {turns, ...location} = readChat(await bodyJson(request, 65536));
-  const endpoint = providerSettings(env);
+  const {turns, introduction, ...location} = readChat(await bodyJson(request, 65536));
+  const endpoint = introduction ? null : providerSettings(env);
   const day = shanghaiDate.format(Date.now());
   let available = await reserve(env, settings, viewer, day);
   if ('error' in available) return json(settings.origin, available, 429);
+  if (introduction) return json(settings.origin, {answer: introduction, ...available});
   const context = await loadSiteContext(env, location);
   const result = await complete(env, endpoint, context, location.language, turns);
   if (result.error) {
