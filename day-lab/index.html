@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
 <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f5ef">
-    <meta name="description" content="配方与生活 DIY 手记，记录材料用量、制作方法和每次试验的结果。">
+    <meta name="description" content="A notebook for recipes and everyday DIY projects. Keep track of materials, quantities, methods and results.">
     <title>day lab | Fanke Chen</title>
     <link rel="canonical" href="https://chen-fo.github.io/day-lab/">
     <link rel="stylesheet" href="/assets/css/day-lab.css">
@@ -15,7 +15,7 @@
     <header class="site-header">
       <div class="header-inner">
         <a class="site-name" href="/">Fanke Chen</a>
-        <nav aria-label="网站导航" lang="en">
+        <nav aria-label="Main navigation">
           <a href="/">about</a>
           <a href="/blog/">blog</a>
           <a aria-current="page" href="/day-lab/">day lab</a>
@@ -27,302 +27,287 @@
       <div class="intro">
         <div>
           <h1>
-<span aria-hidden="true">🧪</span> <span lang="en">day lab</span>
-</h1>
-          <p class="muted">配方与生活 DIY 手记。选一个项目，查看材料和做法，记下每次试做的调整。</p>
+<span aria-hidden="true">🧪</span> day lab</h1>
+          <p class="muted">A notebook for recipes and everyday DIY. Pick a project, try a different amount or method, and record how it turns out.</p>
         </div>
-        <button class="btn primary requires-js" id="newRecipe" type="button">＋ 添加项目</button>
+        <button class="btn primary requires-js" id="newRecipe" type="button">+ Add project</button>
       </div>
 
       <div class="requires-js">
-        <div id="filters" class="toolbar" role="group" aria-label="筛选项目"></div>
-        <input id="search" class="search" type="search" placeholder="搜索项目或材料…" aria-label="搜索项目或材料">
-        <div id="tiles" class="tiles" role="group" aria-label="项目列表"></div>
-        <section id="detail" class="card" tabindex="-1" aria-label="项目详情"></section>
+        <div id="filters" class="toolbar" role="group" aria-label="Filter projects"></div>
+        <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials">
+        <div id="tiles" class="tiles" role="group" aria-label="Projects"></div>
+        <section id="detail" class="card" tabindex="-1" aria-label="Project details"></section>
+        
+<section class="card" id="recipe-discussion" aria-labelledby="discussion-title" hidden data-repo="chen-fo/chen-fo.github.io" data-repo-id="R_kgDOUGub1g" data-category="Announcements" data-category-id="DIC_kwDOUGub1s4DM8m1">
+  <h2 id="discussion-title">Likes and comments</h2>
+  <p class="muted" id="discussion-help">Sign in with GitHub to give this recipe a 👍 or leave a comment.</p>
+  <div id="recipe-thread"></div>
+  <p><a id="discussion-link" href="https://github.com/chen-fo/chen-fo.github.io/discussions" rel="external nofollow noopener" target="_blank">Find this discussion on GitHub</a></p>
+</section>
+<script src="/assets/js/day-lab-discussion.js" defer></script>
+
       </div>
 
       <noscript>
-        <p class="muted">启用 JavaScript 即可搜索、收藏项目和记录试验。</p>
+        <p class="muted">Enable JavaScript to search projects and record trials.</p>
         
         <details class="card">
-          <summary>☕ 美式黑咖啡</summary>
+          <summary>☕ Black Coffee</summary>
           <ul>
             
-            <li>UCC 117速溶咖啡 · 2g</li>
+            <li>UCC 117 instant coffee · 2 g</li>
             
-            <li>热水 · 200ml</li>
+            <li>Hot water · 200 ml</li>
             
-            <li>方糖 · 0～1块</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">咖啡粉放入杯中，加热水搅匀。想喝甜一点再加方糖。</p>
-          <p class="muted">浓郁、微苦，适合上午。</p>
+          <p class="steps">Put the instant coffee in a mug, add the hot water and stir until dissolved. Add a sugar cube if you like it sweeter.</p>
+          <p class="muted">Rich and slightly bitter. A good morning cup.</p>
         </details>
         
         <details class="card">
-          <summary>🥛 牛奶拿铁</summary>
+          <summary>🥛 Latte</summary>
           <ul>
             
-            <li>UCC 117速溶咖啡 · 2g</li>
+            <li>UCC 117 instant coffee · 2 g</li>
             
-            <li>热水 · 40ml</li>
+            <li>Hot water · 40 ml</li>
             
-            <li>脱脂牛奶 · 180ml</li>
+            <li>Skim milk · 180 ml</li>
             
-            <li>方糖 · 0～1块</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">先用热水化开咖啡粉，再倒入牛奶搅匀。</p>
-          <p class="muted">比黑咖啡柔和；常温牛奶加入后成品偏温。</p>
+          <p class="steps">Dissolve the coffee in the hot water. Pour in the milk and stir.</p>
+          <p class="muted">Milder than black coffee. Room-temperature milk makes a lukewarm latte.</p>
         </details>
         
         <details class="card">
-          <summary>🍫 摩卡</summary>
+          <summary>🍫 Mocha</summary>
           <ul>
             
-            <li>UCC速溶咖啡 · 1.5g</li>
+            <li>UCC instant coffee · 1.5 g</li>
             
-            <li>纯可可粉 · 5g</li>
+            <li>Unsweetened cocoa powder · 5 g</li>
             
-            <li>热水 · 45ml</li>
+            <li>Hot water · 45 ml</li>
             
-            <li>脱脂牛奶 · 180ml</li>
+            <li>Skim milk · 180 ml</li>
             
-            <li>方糖 · 0～1块</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">先将咖啡和可可粉用少量热水调成顺滑糊状，再加入牛奶和方糖。</p>
-          <p class="muted">咖啡与巧克力香结合。</p>
+          <p class="steps">Stir the coffee and cocoa into a smooth paste with a little hot water. Stir in the rest of the water, then the milk and sugar to taste.</p>
+          <p class="muted">The cocoa adds a chocolate note to the coffee.</p>
         </details>
         
         <details class="card">
-          <summary>🫖 伯爵红茶</summary>
+          <summary>🫖 Earl Grey Tea</summary>
           <ul>
             
-            <li>川宁伯爵红茶 · 1包</li>
+            <li>Twinings Earl Grey tea · 1 bag</li>
             
-            <li>热水 · 220ml</li>
+            <li>Hot water · 220 ml</li>
             
-            <li>方糖 · 0～1块</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">热水泡茶约3～5分钟，取出茶包后按喜好加糖。</p>
-          <p class="muted">佛手柑香明显。</p>
+          <p class="steps">Steep the tea bag in hot water for 3–5 minutes. Remove the bag and sweeten to taste.</p>
+          <p class="muted">A pronounced bergamot aroma.</p>
         </details>
         
         <details class="card">
-          <summary>🧋 伯爵鲜奶茶</summary>
+          <summary>🧋 Earl Grey Milk Tea</summary>
           <ul>
             
-            <li>川宁伯爵红茶 · 1包</li>
+            <li>Twinings Earl Grey tea · 1 bag</li>
             
-            <li>热水 · 100ml</li>
+            <li>Hot water · 100 ml</li>
             
-            <li>脱脂牛奶 · 140ml</li>
+            <li>Skim milk · 140 ml</li>
             
-            <li>方糖 · 0～1块</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">用热水泡出较浓红茶，约5分钟后取出茶包，再加入牛奶。</p>
-          <p class="muted">清爽型英式奶茶。</p>
+          <p class="steps">Steep the tea bag for about 5 minutes for a strong brew. Remove the bag and add the milk.</p>
+          <p class="muted">A light, English-style milk tea.</p>
         </details>
         
         <details class="card">
-          <summary>🍵 纯抹茶</summary>
+          <summary>🍵 Plain Matcha</summary>
           <ul>
             
-            <li>贵茶绿初抹茶粉 · 2g</li>
+            <li>Guicha Lüchu matcha powder · 2 g</li>
             
-            <li>70～80℃温水 · 180ml</li>
+            <li>Water at 70–80 °C · 180 ml</li>
             
-            <li>方糖 · 可不加</li>
+            <li>Sugar cubes · Optional</li>
             
           </ul>
-          <p class="steps">先用30ml温水将抹茶搅成茶浆，再补入其余温水。</p>
-          <p class="muted">茶香更直接，略带苦涩。</p>
+          <p class="steps">Stir the matcha into 30 ml of the warm water to make a smooth paste. Stir in the remaining water.</p>
+          <p class="muted">A pronounced green tea flavor with a hint of bitterness.</p>
         </details>
         
         <details class="card">
-          <summary>🌿 抹茶拿铁</summary>
+          <summary>🌿 Matcha Latte</summary>
           <ul>
             
-            <li>贵茶绿初抹茶粉 · 2.5g</li>
+            <li>Guicha Lüchu matcha powder · 2.5 g</li>
             
-            <li>70～80℃温水 · 40ml</li>
+            <li>Water at 70–80 °C · 40 ml</li>
             
-            <li>脱脂牛奶 · 190ml</li>
+            <li>Skim milk · 190 ml</li>
             
-            <li>方糖 · 0～1块</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">用温水将抹茶调匀，再倒入牛奶，按喜好加糖。</p>
-          <p class="muted">建议先试不加糖版本。</p>
+          <p class="steps">Stir the matcha into the warm water until smooth. Pour in the milk and sweeten to taste.</p>
+          <p class="muted">Try it unsweetened first.</p>
         </details>
         
         <details class="card">
-          <summary>🍫 热可可</summary>
+          <summary>🍫 Hot Cocoa</summary>
           <ul>
             
-            <li>展艺纯可可粉 · 6g</li>
+            <li>Zhanyi unsweetened cocoa powder · 6 g</li>
             
-            <li>热水 · 40ml</li>
+            <li>Hot water · 40 ml</li>
             
-            <li>脱脂牛奶 · 190ml</li>
+            <li>Skim milk · 190 ml</li>
             
-            <li>方糖 · 1～2块，可调整</li>
+            <li>Sugar cubes · 1–2 cubes, to taste</li>
             
           </ul>
-          <p class="steps">先用少量热水将可可粉调成糊，再加入牛奶搅拌。</p>
-          <p class="muted">浓郁巧克力香，可可粉可能稍有沉淀。</p>
+          <p class="steps">Mix the cocoa with a little hot water to form a paste. Stir in the remaining water and the milk.</p>
+          <p class="muted">Rich and chocolatey. A little cocoa may settle at the bottom.</p>
         </details>
         
         <details class="card">
-          <summary>🤎 清爽可可水</summary>
+          <summary>🤎 Light Cocoa</summary>
           <ul>
             
-            <li>纯可可粉 · 5g</li>
+            <li>Unsweetened cocoa powder · 5 g</li>
             
-            <li>热水 · 210ml</li>
+            <li>Hot water · 210 ml</li>
             
-            <li>方糖 · 0～1块</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">先用30ml热水调匀可可粉，再加入剩余热水搅拌。</p>
-          <p class="muted">不加奶的清淡版本。</p>
+          <p class="steps">Mix the cocoa with 30 ml of the hot water until smooth. Stir in the remaining water.</p>
+          <p class="muted">Light and dairy-free.</p>
         </details>
         
         <details class="card">
-          <summary>🍵 抹茶可可</summary>
+          <summary>🍵 Matcha Cocoa</summary>
           <ul>
             
-            <li>抹茶粉 · 1g</li>
+            <li>Matcha powder · 1 g</li>
             
-            <li>纯可可粉 · 4g</li>
+            <li>Unsweetened cocoa powder · 4 g</li>
             
-            <li>温热水 · 45ml</li>
+            <li>Warm water · 45 ml</li>
             
-            <li>脱脂牛奶 · 180ml</li>
+            <li>Skim milk · 180 ml</li>
             
-            <li>方糖 · 0～1块</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">两种粉分别用少量温热水调匀，混合后加入牛奶。</p>
-          <p class="muted">茶香与巧克力香结合，属于尝鲜搭配。</p>
+          <p class="steps">Mix the matcha and cocoa separately, using a little warm water for each. Combine the two mixtures and add the milk.</p>
+          <p class="muted">A blend of green tea and chocolate flavors.</p>
         </details>
         
         <details class="card">
-          <summary>☕ 抹茶咖啡拿铁</summary>
+          <summary>☕ Matcha Coffee Latte</summary>
           <ul>
             
-            <li>抹茶粉 · 1.5g</li>
+            <li>Matcha powder · 1.5 g</li>
             
-            <li>速溶咖啡 · 1g</li>
+            <li>Instant coffee · 1 g</li>
             
-            <li>温热水 · 50ml</li>
+            <li>Warm water · 50 ml</li>
             
-            <li>脱脂牛奶 · 180ml</li>
+            <li>Skim milk · 180 ml</li>
             
           </ul>
-          <p class="steps">抹茶与咖啡分别用适宜温度的水调开，再混合加入牛奶。</p>
-          <p class="muted">茶和咖啡的咖啡因会叠加。</p>
+          <p class="steps">Prepare the matcha and coffee separately, using water at the temperature recommended for each. Combine and add the milk.</p>
+          <p class="muted">Both the matcha and the coffee contribute caffeine.</p>
         </details>
         
         <details class="card">
-          <summary>🫖 伯爵摩卡奶茶</summary>
+          <summary>🫖 Earl Grey Mocha Milk Tea</summary>
           <ul>
             
-            <li>伯爵茶包 · 1包</li>
+            <li>Earl Grey tea · 1 bag</li>
             
-            <li>纯可可粉 · 4g</li>
+            <li>Unsweetened cocoa powder · 4 g</li>
             
-            <li>热水 · 100ml</li>
+            <li>Hot water · 100 ml</li>
             
-            <li>脱脂牛奶 · 140ml</li>
+            <li>Skim milk · 140 ml</li>
             
-            <li>方糖 · 0～1块</li>
-            
-          </ul>
-          <p class="steps">先泡浓茶，取出茶包；另用少量热茶调匀可可粉，加入剩余茶与牛奶。</p>
-          <p class="muted">带佛手柑和可可的复合香气。</p>
-        </details>
-        
-        <details class="card">
-          <summary>📖 包装纸折角书签</summary>
-          <ul>
-            
-            <li>旧包装纸 · 10 cm × 10 cm，1 张</li>
+            <li>Sugar cubes · 0–1 cube</li>
             
           </ul>
-          <p class="steps">1. 将正方形纸沿对角线对折成三角形，长边朝自己，直角朝上。
-2. 把左右两角分别折到顶角，压出折痕后展开。
-3. 把顶角上层的纸向下折到长边中点。
-4. 再把左右两角沿折痕向上折，将两个角分别塞进口袋，压平后套在书页一角。</p>
-          <p class="muted">薄包装纸折好后贴页。给厚书页用时，可以把纸边长改为 12 cm，比较两种尺寸套上书角后的松紧。</p>
+          <p class="steps">Brew a strong cup of Earl Grey and remove the tea bag. Mix the cocoa with a little of the hot tea until smooth, then stir in the rest of the tea and the milk.</p>
+          <p class="muted">Bergamot and cocoa aromas come through together.</p>
         </details>
         
       </noscript>
 
-      <section class="card backup requires-js" aria-labelledby="backupTitle">
-        <h2 id="backupTitle">我的记录与备份</h2>
-        <p class="muted">这里的公开项目由站点提供。你的收藏、新增项目和试验记录保存在当前浏览器，换设备前可以导出 JSON 备份。旧版饮品菜单的备份也可以导入。</p>
-        <div class="buttons">
-          <button class="btn" id="export" type="button">↓ 导出备份</button>
-          <button class="btn" id="import" type="button">↑ 导入备份</button>
-          <input id="file" type="file" accept="application/json,.json" hidden>
-        </div>
-      </section>
     </main>
 
     <dialog id="editor" aria-labelledby="editorTitle">
-      <h2 id="editorTitle">添加项目</h2>
+      <h2 id="editorTitle">Add project</h2>
+      <p class="muted">Projects and trials you save here stay in this browser.</p>
       <form id="recipeForm">
         <div class="formgrid">
           <div class="field">
-            <label for="recipeName">项目名称</label>
+            <label for="recipeName">Project name</label>
             <input id="recipeName" required maxlength="100" autocomplete="off">
           </div>
           <div class="field">
-            <label for="recipeEmoji">图标</label>
+            <label for="recipeEmoji">Emoji</label>
             <input id="recipeEmoji" maxlength="24" placeholder="🧪">
           </div>
         </div>
         <div class="field">
-          <label for="recipeKind">分类</label>
-          <input id="recipeKind" list="kindOptions" maxlength="60" required placeholder="选择或输入分类">
+          <label for="recipeKind">Category</label>
+          <input id="recipeKind" list="kindOptions" maxlength="60" required placeholder="Choose or enter a category">
           <datalist id="kindOptions">
-            <option value="咖啡"></option>
-            <option value="茶"></option>
-            <option value="抹茶"></option>
-            <option value="可可"></option>
-            <option value="创意"></option>
-            <option value="料理"></option>
-            <option value="纸艺"></option>
-            <option value="收纳"></option>
-            <option value="园艺"></option>
+            <option value="Coffee"></option>
+            <option value="Tea"></option>
+            <option value="Matcha"></option>
+            <option value="Cocoa"></option>
+            <option value="Blends"></option>
+            <option value="Cooking"></option>
+            <option value="Home DIY"></option>
+            <option value="Gardening"></option>
           </datalist>
         </div>
         <div class="field">
-          <label for="recipeIngredients">材料与用量</label>
-          <span id="amountHint" class="hint">每行一项，用冒号分开材料和用量。</span>
-          <textarea id="recipeIngredients" rows="4" required aria-describedby="amountHint" placeholder="卡纸：1 张"></textarea>
+          <label for="recipeIngredients">Materials and amounts</label>
+          <span id="amountHint" class="hint">Enter one item per line. Separate the material and amount with a colon.</span>
+          <textarea id="recipeIngredients" rows="4" required aria-describedby="amountHint" placeholder="Milk: 150 ml"></textarea>
         </div>
         <div class="field">
-          <label for="recipeSteps">制作方法</label>
+          <label for="recipeSteps">Method</label>
           <textarea id="recipeSteps" rows="3" required></textarea>
         </div>
         <div class="field">
-          <label for="recipeTip" id="tipLabel">备注</label>
+          <label for="recipeTip" id="tipLabel">Notes</label>
           <textarea id="recipeTip" rows="2"></textarea>
         </div>
         <div class="buttons form-actions">
-          <button class="btn primary" type="submit">保存项目</button>
-          <button class="btn" type="button" id="close">取消</button>
+          <button class="btn primary" type="submit">Save project</button>
+          <button class="btn" type="button" id="close">Cancel</button>
         </div>
       </form>
     </dialog>
 
     <div id="notice" role="status"></div>
-    <script id="lab-catalog" type="application/json">[{"id":"base-0","name":"美式黑咖啡","emoji":"☕","kind":"咖啡","ingredients":[["UCC 117速溶咖啡","2g"],["热水","200ml"],["方糖","0～1块"]],"steps":"咖啡粉放入杯中，加热水搅匀。想喝甜一点再加方糖。","tip":"浓郁、微苦，适合上午。"},{"id":"base-1","name":"牛奶拿铁","emoji":"🥛","kind":"咖啡","ingredients":[["UCC 117速溶咖啡","2g"],["热水","40ml"],["脱脂牛奶","180ml"],["方糖","0～1块"]],"steps":"先用热水化开咖啡粉，再倒入牛奶搅匀。","tip":"比黑咖啡柔和；常温牛奶加入后成品偏温。"},{"id":"base-2","name":"摩卡","emoji":"🍫","kind":"咖啡","ingredients":[["UCC速溶咖啡","1.5g"],["纯可可粉","5g"],["热水","45ml"],["脱脂牛奶","180ml"],["方糖","0～1块"]],"steps":"先将咖啡和可可粉用少量热水调成顺滑糊状，再加入牛奶和方糖。","tip":"咖啡与巧克力香结合。"},{"id":"base-3","name":"伯爵红茶","emoji":"🫖","kind":"茶","ingredients":[["川宁伯爵红茶","1包"],["热水","220ml"],["方糖","0～1块"]],"steps":"热水泡茶约3～5分钟，取出茶包后按喜好加糖。","tip":"佛手柑香明显。"},{"id":"base-4","name":"伯爵鲜奶茶","emoji":"🧋","kind":"茶","ingredients":[["川宁伯爵红茶","1包"],["热水","100ml"],["脱脂牛奶","140ml"],["方糖","0～1块"]],"steps":"用热水泡出较浓红茶，约5分钟后取出茶包，再加入牛奶。","tip":"清爽型英式奶茶。"},{"id":"base-5","name":"纯抹茶","emoji":"🍵","kind":"抹茶","ingredients":[["贵茶绿初抹茶粉","2g"],["70～80℃温水","180ml"],["方糖","可不加"]],"steps":"先用30ml温水将抹茶搅成茶浆，再补入其余温水。","tip":"茶香更直接，略带苦涩。"},{"id":"base-6","name":"抹茶拿铁","emoji":"🌿","kind":"抹茶","ingredients":[["贵茶绿初抹茶粉","2.5g"],["70～80℃温水","40ml"],["脱脂牛奶","190ml"],["方糖","0～1块"]],"steps":"用温水将抹茶调匀，再倒入牛奶，按喜好加糖。","tip":"建议先试不加糖版本。"},{"id":"base-7","name":"热可可","emoji":"🍫","kind":"可可","ingredients":[["展艺纯可可粉","6g"],["热水","40ml"],["脱脂牛奶","190ml"],["方糖","1～2块，可调整"]],"steps":"先用少量热水将可可粉调成糊，再加入牛奶搅拌。","tip":"浓郁巧克力香，可可粉可能稍有沉淀。"},{"id":"base-8","name":"清爽可可水","emoji":"🤎","kind":"可可","ingredients":[["纯可可粉","5g"],["热水","210ml"],["方糖","0～1块"]],"steps":"先用30ml热水调匀可可粉，再加入剩余热水搅拌。","tip":"不加奶的清淡版本。"},{"id":"base-9","name":"抹茶可可","emoji":"🍵","kind":"创意","ingredients":[["抹茶粉","1g"],["纯可可粉","4g"],["温热水","45ml"],["脱脂牛奶","180ml"],["方糖","0～1块"]],"steps":"两种粉分别用少量温热水调匀，混合后加入牛奶。","tip":"茶香与巧克力香结合，属于尝鲜搭配。"},{"id":"base-10","name":"抹茶咖啡拿铁","emoji":"☕","kind":"创意","ingredients":[["抹茶粉","1.5g"],["速溶咖啡","1g"],["温热水","50ml"],["脱脂牛奶","180ml"]],"steps":"抹茶与咖啡分别用适宜温度的水调开，再混合加入牛奶。","tip":"茶和咖啡的咖啡因会叠加。"},{"id":"base-11","name":"伯爵摩卡奶茶","emoji":"🫖","kind":"创意","ingredients":[["伯爵茶包","1包"],["纯可可粉","4g"],["热水","100ml"],["脱脂牛奶","140ml"],["方糖","0～1块"]],"steps":"先泡浓茶，取出茶包；另用少量热茶调匀可可粉，加入剩余茶与牛奶。","tip":"带佛手柑和可可的复合香气。"},{"id":"paper-corner-bookmark","name":"包装纸折角书签","emoji":"📖","kind":"纸艺","ingredients":[["旧包装纸","10 cm × 10 cm，1 张"]],"steps":"1. 将正方形纸沿对角线对折成三角形，长边朝自己，直角朝上。\n2. 把左右两角分别折到顶角，压出折痕后展开。\n3. 把顶角上层的纸向下折到长边中点。\n4. 再把左右两角沿折痕向上折，将两个角分别塞进口袋，压平后套在书页一角。","tip":"薄包装纸折好后贴页。给厚书页用时，可以把纸边长改为 12 cm，比较两种尺寸套上书角后的松紧。"}]</script>
+    <script id="lab-catalog" type="application/json">[{"id":"base-0","name":"Black Coffee","emoji":"☕","kind":"Coffee","ingredients":[["UCC 117 instant coffee","2 g"],["Hot water","200 ml"],["Sugar cubes","0–1 cube"]],"steps":"Put the instant coffee in a mug, add the hot water and stir until dissolved. Add a sugar cube if you like it sweeter.","tip":"Rich and slightly bitter. A good morning cup."},{"id":"base-1","name":"Latte","emoji":"🥛","kind":"Coffee","ingredients":[["UCC 117 instant coffee","2 g"],["Hot water","40 ml"],["Skim milk","180 ml"],["Sugar cubes","0–1 cube"]],"steps":"Dissolve the coffee in the hot water. Pour in the milk and stir.","tip":"Milder than black coffee. Room-temperature milk makes a lukewarm latte."},{"id":"base-2","name":"Mocha","emoji":"🍫","kind":"Coffee","ingredients":[["UCC instant coffee","1.5 g"],["Unsweetened cocoa powder","5 g"],["Hot water","45 ml"],["Skim milk","180 ml"],["Sugar cubes","0–1 cube"]],"steps":"Stir the coffee and cocoa into a smooth paste with a little hot water. Stir in the rest of the water, then the milk and sugar to taste.","tip":"The cocoa adds a chocolate note to the coffee."},{"id":"base-3","name":"Earl Grey Tea","emoji":"🫖","kind":"Tea","ingredients":[["Twinings Earl Grey tea","1 bag"],["Hot water","220 ml"],["Sugar cubes","0–1 cube"]],"steps":"Steep the tea bag in hot water for 3–5 minutes. Remove the bag and sweeten to taste.","tip":"A pronounced bergamot aroma."},{"id":"base-4","name":"Earl Grey Milk Tea","emoji":"🧋","kind":"Tea","ingredients":[["Twinings Earl Grey tea","1 bag"],["Hot water","100 ml"],["Skim milk","140 ml"],["Sugar cubes","0–1 cube"]],"steps":"Steep the tea bag for about 5 minutes for a strong brew. Remove the bag and add the milk.","tip":"A light, English-style milk tea."},{"id":"base-5","name":"Plain Matcha","emoji":"🍵","kind":"Matcha","ingredients":[["Guicha Lüchu matcha powder","2 g"],["Water at 70–80 °C","180 ml"],["Sugar cubes","Optional"]],"steps":"Stir the matcha into 30 ml of the warm water to make a smooth paste. Stir in the remaining water.","tip":"A pronounced green tea flavor with a hint of bitterness."},{"id":"base-6","name":"Matcha Latte","emoji":"🌿","kind":"Matcha","ingredients":[["Guicha Lüchu matcha powder","2.5 g"],["Water at 70–80 °C","40 ml"],["Skim milk","190 ml"],["Sugar cubes","0–1 cube"]],"steps":"Stir the matcha into the warm water until smooth. Pour in the milk and sweeten to taste.","tip":"Try it unsweetened first."},{"id":"base-7","name":"Hot Cocoa","emoji":"🍫","kind":"Cocoa","ingredients":[["Zhanyi unsweetened cocoa powder","6 g"],["Hot water","40 ml"],["Skim milk","190 ml"],["Sugar cubes","1–2 cubes, to taste"]],"steps":"Mix the cocoa with a little hot water to form a paste. Stir in the remaining water and the milk.","tip":"Rich and chocolatey. A little cocoa may settle at the bottom."},{"id":"base-8","name":"Light Cocoa","emoji":"🤎","kind":"Cocoa","ingredients":[["Unsweetened cocoa powder","5 g"],["Hot water","210 ml"],["Sugar cubes","0–1 cube"]],"steps":"Mix the cocoa with 30 ml of the hot water until smooth. Stir in the remaining water.","tip":"Light and dairy-free."},{"id":"base-9","name":"Matcha Cocoa","emoji":"🍵","kind":"Blends","ingredients":[["Matcha powder","1 g"],["Unsweetened cocoa powder","4 g"],["Warm water","45 ml"],["Skim milk","180 ml"],["Sugar cubes","0–1 cube"]],"steps":"Mix the matcha and cocoa separately, using a little warm water for each. Combine the two mixtures and add the milk.","tip":"A blend of green tea and chocolate flavors."},{"id":"base-10","name":"Matcha Coffee Latte","emoji":"☕","kind":"Blends","ingredients":[["Matcha powder","1.5 g"],["Instant coffee","1 g"],["Warm water","50 ml"],["Skim milk","180 ml"]],"steps":"Prepare the matcha and coffee separately, using water at the temperature recommended for each. Combine and add the milk.","tip":"Both the matcha and the coffee contribute caffeine."},{"id":"base-11","name":"Earl Grey Mocha Milk Tea","emoji":"🫖","kind":"Blends","ingredients":[["Earl Grey tea","1 bag"],["Unsweetened cocoa powder","4 g"],["Hot water","100 ml"],["Skim milk","140 ml"],["Sugar cubes","0–1 cube"]],"steps":"Brew a strong cup of Earl Grey and remove the tea bag. Mix the cocoa with a little of the hot tea until smooth, then stir in the rest of the tea and the milk.","tip":"Bergamot and cocoa aromas come through together."}]</script>
     <script src="/assets/js/day-lab.js" defer></script>
   </body>
 </html>

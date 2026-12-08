@@ -4,12 +4,13 @@
   const byId = id => document.getElementById(id);
   const catalog = JSON.parse(byId('lab-catalog').textContent);
   const publicIds = new Set(catalog.map(project => project.id));
-  const storageKey = 'day-lab-v2';
+  const storageKey = 'day-lab-v3';
+  const previousKey = 'day-lab-v2';
   const legacyKey = 'dorm-drink-menu-v1';
-  const favoritesFilter = Symbol('favorites');
   const suggestedKinds = Array.from(byId('kindOptions').options, option => option.value);
+  const linkedRecipe = new URL(location.href).searchParams.get('recipe');
   let filter = null;
-  let selectedId = null;
+  let selectedId = publicIds.has(linkedRecipe) ? linkedRecipe : null;
   let trialProjectId = null;
   let noticeTimer;
 
@@ -49,49 +50,48 @@
   }
 
   function readState(data, legacy = false) {
-    if (!data || !Array.isArray(data.custom) || !Array.isArray(data.favorites)) {
-      throw new Error('缺少项目或收藏列表');
+    if (!data || !Array.isArray(data.custom)) {
+      throw new Error('Invalid project list');
     }
     const ids = new Set(publicIds);
     const custom = data.custom.map(project => {
       if (!hasInstructions(project) || !nonempty(project.name) || !nonempty(project.kind) ||
           !nonempty(project.id) || !/^user-[\w-]+$/.test(project.id) || ids.has(project.id) ||
           (project.emoji != null && typeof project.emoji !== 'string')) {
-        throw new Error('个人项目的材料、名称或标识不正确');
+        throw new Error('Invalid project details or duplicate ID');
       }
       ids.add(project.id);
       const { id, name, emoji, kind, ingredients, steps, tip } = project;
       return { id, name, emoji: emoji || '🧰', kind, ingredients, steps, tip: tip || '' };
     });
-    if (!data.favorites.every(nonempty)) throw new Error('收藏格式不正确');
     const trials = legacy ? [] : data.trials;
     if (!Array.isArray(trials) || !trials.every(trial =>
       hasInstructions(trial) && nonempty(trial.projectId) &&
       nonempty(trial.date) && Number.isFinite(Date.parse(trial.date)))) {
-      throw new Error('试验记录格式不正确');
+      throw new Error('Invalid trial history');
     }
-    return { custom, favorites: [...new Set(data.favorites)], trials };
+    return { custom, trials };
   }
 
-  let state = { custom: [], favorites: [], trials: [] };
+  let state = { custom: [], trials: [] };
+  let storageReadable = true;
   try {
-    const current = localStorage.getItem(storageKey);
+    const current = localStorage.getItem(storageKey) ?? localStorage.getItem(previousKey);
     const legacy = current ? null : localStorage.getItem(legacyKey);
     if (current) state = readState(JSON.parse(current));
-    if (legacy) {
-      state = readState(JSON.parse(legacy), true);
-      localStorage.setItem(storageKey, JSON.stringify(state));
-    }
+    if (legacy) state = readState(JSON.parse(legacy), true);
   } catch {
-    notify('无法读取浏览器记录，可导入之前的 JSON 备份。');
+    storageReadable = false;
+    notify('Could not load saved projects on this device.');
   }
 
   function save(message) {
+    if (!storageReadable) return notify('Changes will last only until you close or reload this tab.');
     try {
       localStorage.setItem(storageKey, JSON.stringify(state));
       notify(message);
     } catch {
-      notify('更改已暂存于本页；请在离开前导出备份。');
+      notify('Could not save on this device. Changes will last only until you close or reload this tab.');
     }
   }
 
@@ -118,12 +118,11 @@
   function render() {
     const projects = allProjects();
     const categories = [...new Set(projects.map(project => project.kind))];
-    if (typeof filter === 'string' && !categories.includes(filter)) filter = null;
+    if (!categories.includes(filter)) filter = null;
 
     byId('filters').replaceChildren(
-      activeFilter(null, '全部'),
-      ...categories.map(kind => activeFilter(kind, kind)),
-      activeFilter(favoritesFilter, '★ 收藏')
+      activeFilter(null, 'All'),
+      ...categories.map(kind => activeFilter(kind, kind))
     );
     const options = new Set([...categories, ...suggestedKinds]);
     byId('kindOptions').replaceChildren(...Array.from(options, kind => {
@@ -134,8 +133,7 @@
 
     const query = byId('search').value.trim().toLowerCase();
     const visible = projects.filter(project => {
-      if (filter === favoritesFilter && !state.favorites.includes(project.id)) return false;
-      if (typeof filter === 'string' && project.kind !== filter) return false;
+      if (filter !== null && project.kind !== filter) return false;
       const terms = [project.name, project.kind, ...project.ingredients.flat()];
       return terms.join(' ').toLowerCase().includes(query);
     });
@@ -163,77 +161,76 @@
     if (selected) {
       renderDetail(selected);
     } else {
-      const message = filter === favoritesFilter && !query ? '还没有收藏的项目。' : '没有找到符合条件的项目。';
-      tiles.append(element('p', message, 'muted'));
+      tiles.append(element('p', 'No matching projects.', 'muted'));
       byId('detail').replaceChildren();
     }
+    const projectId = publicIds.has(selectedId) ? selectedId : null;
+    const url = new URL(location.href);
+    if (url.searchParams.get('recipe') !== projectId && /^https?:$/.test(url.protocol)) {
+      if (projectId) url.searchParams.set('recipe', projectId);
+      else url.searchParams.delete('recipe');
+      history.replaceState(history.state, '', url);
+    }
+    document.dispatchEvent(new CustomEvent('day-lab:select', { detail: { projectId } }));
   }
 
   function materialRows(ingredients) {
     return ingredients.map(([name, amount]) => {
       const row = element('div', null, 'ingredient');
-      row.append(element('span', name), element('b', amount || '适量'));
+      row.append(element('span', name), element('b', amount || 'as needed'));
       return row;
     });
   }
 
   function dateLabel(value) {
     if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
-    return new Date(value).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' });
+    return new Date(value).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
   }
 
   function renderDetail(project) {
     const detail = byId('detail');
     const header = element('div', null, 'cardheader');
     header.append(element('h2', project.emoji + ' ' + project.name), element('span', project.kind, 'pill'));
-    detail.replaceChildren(header, element('h3', '材料与用量'), ...materialRows(project.ingredients),
-      element('div', null, 'divider'), element('h3', '制作方法'), element('p', project.steps, 'steps'));
+    detail.replaceChildren(header, element('h3', 'Materials and amounts'), ...materialRows(project.ingredients),
+      element('div', null, 'divider'), element('h3', 'Method'), element('p', project.steps, 'steps'));
     if (project.tip) detail.append(element('p', '💡 ' + project.tip, 'muted trial-note'));
 
     const actions = element('div', null, 'buttons');
-    const favorite = state.favorites.includes(project.id);
-    const star = button(favorite ? '★ 已收藏' : '☆ 收藏', () => {
-      state.favorites = favorite ? state.favorites.filter(id => id !== project.id) : [...state.favorites, project.id];
-      save(favorite ? '已取消收藏' : '已收藏');
-      render();
-    });
-    star.setAttribute('aria-pressed', String(favorite));
-    actions.append(button('记录试验', () => openEditor(project), 'btn primary'), star,
-      button('复制项目', () => copyProject(project)));
-    if (!publicIds.has(project.id)) actions.append(button('删除项目', () => deleteProject(project)));
+    actions.append(button('Record trial', () => openEditor(project), 'btn primary'),
+      button('Copy project', () => copyProject(project)));
+    if (!publicIds.has(project.id)) actions.append(button('Delete project', () => deleteProject(project)));
     detail.append(actions);
 
     const trials = trialHistory(project);
     if (trials.length) {
-      detail.append(element('div', null, 'divider'), element('h3', '试验记录'));
+      detail.append(element('div', null, 'divider'), element('h3', 'Trial history'));
       for (let index = trials.length - 1; index >= 0; index--) {
         const trial = trials[index];
         const entry = element('details', null, 'trial');
-        entry.append(element('summary', dateLabel(trial.date) + ' · 第 ' + (index + 1) + ' 次试验'),
-          element('h4', '材料与用量'), ...materialRows(trial.ingredients),
-          element('h4', '制作方法'), element('p', trial.steps, 'steps'));
-        if (trial.tip) entry.append(element('h4', '试验结果'), element('p', trial.tip, 'trial-note'));
+        entry.append(element('summary', dateLabel(trial.date) + ' · Trial ' + (index + 1)),
+          element('h4', 'Materials and amounts'), ...materialRows(trial.ingredients),
+          element('h4', 'Method'), element('p', trial.steps, 'steps'));
+        if (trial.tip) entry.append(element('h4', 'Results'), element('p', trial.tip, 'trial-note'));
         detail.append(entry);
       }
     }
   }
 
   async function copyProject(project) {
-    const content = [project.name, ...project.ingredients.map(row => row.join('：')), project.steps, project.tip];
+    const content = [project.name, ...project.ingredients.map(row => row.join(': ')), project.steps, project.tip];
     try {
       await navigator.clipboard.writeText(content.filter(Boolean).join('\n'));
-      notify('项目内容已复制');
+      notify('Project copied to clipboard.');
     } catch {
-      notify('浏览器未允许复制，可在详情中选择文字复制。');
+      notify('Select the text in the project details to copy it manually.');
     }
   }
 
   function deleteProject(project) {
-    if (publicIds.has(project.id) || !confirm('删除「' + project.name + '」和它在此浏览器中的试验记录？')) return;
+    if (publicIds.has(project.id) || !confirm('Delete “' + project.name + '” and its trials from this browser?')) return;
     state.custom = state.custom.filter(item => item.id !== project.id);
-    state.favorites = state.favorites.filter(id => id !== project.id);
     state.trials = state.trials.filter(trial => trial.projectId !== project.id);
-    save('项目已删除');
+    save('Project deleted.');
     render();
   }
 
@@ -243,8 +240,8 @@
     form.reset();
     for (const field of form.querySelectorAll('input, textarea')) field.setCustomValidity('');
     trialProjectId = project ? project.id : null;
-    byId('editorTitle').textContent = project ? '记录试验' : '添加项目';
-    byId('tipLabel').textContent = project ? '试验结果（可选）' : '备注';
+    byId('editorTitle').textContent = project ? 'Record trial' : 'Add project';
+    byId('tipLabel').textContent = project ? 'Results (optional)' : 'Notes';
     byId('recipeName').readOnly = Boolean(project);
     byId('recipeEmoji').readOnly = Boolean(project);
     byId('recipeKind').readOnly = Boolean(project);
@@ -254,10 +251,10 @@
     if (project) {
       const history = trialHistory(project);
       const previous = history[history.length - 1] || project;
-      byId('recipeIngredients').value = previous.ingredients.map(row => row.join('：')).join('\n');
+      byId('recipeIngredients').value = previous.ingredients.map(row => row.join(': ')).join('\n');
       byId('recipeSteps').value = previous.steps;
     }
-    form.querySelector('[type="submit"]').textContent = project ? '保存试验' : '保存项目';
+    form.querySelector('[type="submit"]').textContent = project ? 'Save trial' : 'Save project';
     dialog.showModal();
     byId(project ? 'recipeIngredients' : 'recipeName').focus();
   }
@@ -265,8 +262,8 @@
   function parseIngredients(value) {
     return value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
       const separator = line.search(/[:：]/);
-      if (separator === -1) return [line, '适量'];
-      return [line.slice(0, separator).trim(), line.slice(separator + 1).trim() || '适量'];
+      if (separator === -1) return [line, 'as needed'];
+      return [line.slice(0, separator).trim(), line.slice(separator + 1).trim() || 'as needed'];
     });
   }
 
@@ -282,85 +279,46 @@
     const ingredients = parseIngredients(byId('recipeIngredients').value);
     const steps = byId('recipeSteps').value.trim();
     const tip = byId('recipeTip').value.trim();
-    if (!steps) return showFieldError('recipeSteps', '请填写制作方法。');
-    if (!hasInstructions({ ingredients, steps, tip })) return showFieldError('recipeIngredients', '请填写材料名称。');
+    if (!steps) return showFieldError('recipeSteps', 'Enter the steps for this project.');
+    if (!hasInstructions({ ingredients, steps, tip })) return showFieldError('recipeIngredients', 'Enter a name for each material.');
     if (trialProjectId) {
       if (!allProjects().some(project => project.id === trialProjectId)) {
         dialog.close();
-        return notify('这个项目已被移除。');
+        return notify('This project has been removed.');
       }
       state.trials.push({ projectId: trialProjectId, date: new Date().toISOString(), ingredients, steps, tip });
       selectedId = trialProjectId;
-      save('试验记录已保存');
+      save('Trial saved.');
     } else {
       const name = byId('recipeName').value.trim();
       const kind = byId('recipeKind').value.trim();
-      if (!name) return showFieldError('recipeName', '请填写项目名称。');
-      if (!kind) return showFieldError('recipeKind', '请填写项目类别。');
+      if (!name) return showFieldError('recipeName', 'Enter a project name.');
+      if (!kind) return showFieldError('recipeKind', 'Enter a category.');
       const id = 'user-' + crypto.getRandomValues(new Uint32Array(4)).join('-');
       const emoji = byId('recipeEmoji').value.trim() || '🧰';
       state.custom.push({ id, name, kind, emoji, ingredients, steps, tip });
       selectedId = id;
       filter = null;
       byId('search').value = '';
-      save('项目已保存');
+      save('Project saved.');
     }
     dialog.close();
     render();
   });
 
-  function exportBackup() {
-    const data = { format: 'day-lab', version: 2, ...state };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = element('a');
-    link.href = url;
-    link.download = 'day-lab-' + new Date().toISOString().slice(0, 10) + '.json';
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  async function importBackup(event) {
-    const file = event.target.files[0];
-    if (!file) return;
-    try {
-      const data = JSON.parse(await file.text());
-      const legacy = data && data.format === 'dorm-drink-menu' && data.version === 1;
-      if (!legacy && !(data && data.format === 'day-lab' && data.version === 2)) {
-        throw new Error('请选择 day lab 或旧版饮品菜单导出的备份');
-      }
-      const restored = readState(data, legacy);
-      if (!confirm('用备份替换当前浏览器中的个人项目、试验记录和收藏？')) return;
-      state = restored;
-      selectedId = null;
-      filter = null;
-      byId('search').value = '';
-      save('备份已导入');
-      render();
-    } catch (error) {
-      notify('无法导入：' + error.message);
-    } finally {
-      event.target.value = '';
-    }
-  }
-
   window.addEventListener('storage', event => {
     if (event.key !== storageKey) return;
     try {
-      state = event.newValue ? readState(JSON.parse(event.newValue)) : { custom: [], favorites: [], trials: [] };
+      state = event.newValue ? readState(JSON.parse(event.newValue)) : { custom: [], trials: [] };
+      storageReadable = true;
       render();
     } catch {
-      notify('另一个页面的更改无法读取。');
+      notify('Could not load the changes from another tab.');
     }
   });
 
   byId('search').addEventListener('input', render);
   byId('newRecipe').addEventListener('click', () => openEditor());
   byId('close').addEventListener('click', () => dialog.close());
-  byId('export').addEventListener('click', exportBackup);
-  byId('import').addEventListener('click', () => byId('file').click());
-  byId('file').addEventListener('change', importBackup);
   render();
 })();
