@@ -288,6 +288,51 @@
 </script>
 
     
+<aside id="site-assistant" class="site-assistant" hidden data-api="https://site-assistant.day-lab-assistant.workers.dev" data-preview-only>
+  <button class="site-assistant-launch" type="button" aria-controls="site-assistant-panel" aria-expanded="false" aria-label="Open site assistant">
+    <img src="/assets/img/site-assistant.png" width="62" height="62" alt="">
+    <span data-assistant-text="open">Site assistant</span>
+  </button>
+  <section id="site-assistant-panel" class="site-assistant-panel" aria-labelledby="site-assistant-title" hidden>
+    <header class="site-assistant-head">
+      <img src="/assets/img/site-assistant.png" width="54" height="54" alt="">
+      <div>
+        <h2 id="site-assistant-title" data-assistant-text="title">Site assistant</h2>
+        <p id="site-assistant-caption"></p>
+      </div>
+      <button type="button" class="site-assistant-dismiss" aria-label="Close assistant">×</button>
+    </header>
+    <div class="site-assistant-content">
+      <div class="site-assistant-intro">
+        <p id="site-assistant-welcome"></p>
+        <button type="button" class="site-assistant-suggest"></button>
+      </div>
+      <ol class="site-assistant-messages" role="log" aria-live="polite" aria-label="Conversation"></ol>
+    </div>
+    <footer class="site-assistant-footer">
+      <form class="site-assistant-form" hidden>
+        <label for="site-assistant-input" class="site-assistant-sr" data-assistant-text="question">Your question</label>
+        <textarea id="site-assistant-input" rows="2" required maxlength="1200"></textarea>
+        <button type="submit" class="site-assistant-primary" data-assistant-text="send">Send</button>
+      </form>
+      <button class="site-assistant-login site-assistant-primary" type="button" data-assistant-text="login" hidden>Sign in with GitHub</button>
+      <p class="site-assistant-status" role="status"></p>
+      <p class="site-assistant-data-notice" data-assistant-text="dataNotice" hidden>Recent messages are sent to Highland API to answer. This browser stores your chat history.</p>
+      <div class="site-assistant-tools" hidden>
+        <details>
+          <summary data-assistant-text="settings">Preferences</summary>
+          <label for="site-assistant-preferences" data-assistant-text="preferences">Response style for this account</label>
+          <textarea id="site-assistant-preferences" rows="2" maxlength="500"></textarea>
+        </details>
+        <button class="site-assistant-clear" type="button" data-assistant-text="clear">New chat</button>
+        <button class="site-assistant-logout" type="button" data-assistant-text="logout" hidden>Sign out</button>
+      </div>
+    </footer>
+  </section>
+</aside>
+<link rel="stylesheet" href="/assets/css/site-assistant.css?v=1796741769">
+<script src="/assets/js/site-assistant.js?v=1796741769" defer></script>
+
 
   </body>
 </html>
