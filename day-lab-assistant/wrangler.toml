@@ -9,6 +9,8 @@ OWNER_GITHUB_ID = "231219656"
 VISITOR_DAILY_LIMIT = "10"
 SITE_VISITOR_DAILY_LIMIT = "0"
 HIGHLAND_CHAT_URL = "https://www.highland-api.top/v1/chat/completions"
+HIGHLAND_MODEL = "gpt-6.2-sol"
+GITHUB_CLIENT_ID = "Ov23liea7zjIHqOdlDDz"
 
 [[d1_databases]]
 binding = "DB"

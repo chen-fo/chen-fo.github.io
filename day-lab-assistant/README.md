@@ -6,7 +6,7 @@ The Jekyll pages load the assistant when `site_assistant_api` in `_config.yml` c
 
 1. Use the D1 database configured in `wrangler.toml`. When setting up a new Cloudflare account, create a D1 database and copy its ID into that file. Initialize the database with `npx wrangler d1 execute site-assistant --remote --file=schema.sql` from this directory.
 2. Deploy the Worker with `npx wrangler deploy`. Register a dedicated GitHub OAuth app with your website as the homepage and `https://<worker-host>/auth/github/callback` as the callback. The application requests GitHub sign-in for account identification.
-3. In the Worker’s **Settings → Variables and Secrets**, set `GITHUB_CLIENT_ID` to the GitHub app’s public Client ID and `HIGHLAND_MODEL` to a chat model enabled for the Highland key. Wrangler preserves these dashboard variables on subsequent deployments.
+3. Set `GITHUB_CLIENT_ID` to the GitHub app’s public Client ID and `HIGHLAND_MODEL` to a chat model enabled for the Highland key. Keep these public values in `wrangler.toml` so future deploys match the Worker settings.
 4. Add these Worker secrets if they are missing. Use the Cloudflare dashboard or run `npx wrangler secret put <NAME>` and enter the value when prompted.
 
    - `HIGHLAND_API_KEY` is the Highland API key.

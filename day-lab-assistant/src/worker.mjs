@@ -304,14 +304,18 @@ async function complete(env, endpoint, context, language, turns) {
     'Use ' + (language === 'zh-CN' ? 'Simplified Chinese' : 'English') + ' by default unless the visitor prefers another language.',
     'Public site reference:\n' + context
   ].join('\n\n');
+  const model = env.HIGHLAND_MODEL.trim();
+  const completion = model === 'gpt-6.2-sol'
+    ? {max_completion_tokens: 1024, reasoning_effort: 'low'}
+    : {max_tokens: 500};
   try {
     const response = await fetch(endpoint, {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
       headers: {'Authorization': 'Bearer ' + env.HIGHLAND_API_KEY, 'Content-Type': 'application/json'},
       body: JSON.stringify({
-        model: env.HIGHLAND_MODEL,
+        model,
         messages: [{role: 'system', content: instruction}, ...turns],
-        max_tokens: 500, stream: false
+        ...completion, stream: false
       })
     });
     const payload = await response.json().catch(() => null);

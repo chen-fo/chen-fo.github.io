@@ -49,6 +49,12 @@
   const readJSON = (from, key) => {
     try { return JSON.parse(get(from, key)); } catch { return null; }
   };
+  if (!preview && panel.hasAttribute('data-preview-only')) {
+    const accessKey = 'site-assistant:preview:v1';
+    const requested = new URLSearchParams(location.search).get('assistant-preview') === '1';
+    if (requested) set(session, accessKey, '1');
+    if (!requested && get(session, accessKey) !== '1') return;
+  }
 
   const labels = {
     open: ['Open site assistant', '打开网站小助手'],
