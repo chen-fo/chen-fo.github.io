@@ -4,7 +4,7 @@ let cachedSource;
 async function publicContent(origin) {
   if (cachedSource?.origin === origin && cachedSource.expires > Date.now()) return cachedSource.data;
   const url = new URL('/assets/data/site-assistant.json', origin);
-  const response = await fetch(url, {redirect: 'error', signal: AbortSignal.timeout(3000)});
+  const response = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(3000)});
   if (!response.ok) throw new Error('Site context is unavailable');
   const data = await response.json();
   if (!data || typeof data.about !== 'string' || !Array.isArray(data.posts) || !Array.isArray(data.recipes)) {

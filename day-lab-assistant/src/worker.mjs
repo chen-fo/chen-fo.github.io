@@ -11,6 +11,12 @@ const idPattern = /^[1-9][0-9]{0,19}$/;
 const loginPattern = /^[A-Za-z0-9-]{1,39}$/;
 const quotaCodes = new Set(['insufficient_quota', 'insufficient_user_quota', 'insufficient_token_quota',
   'billing_hard_limit_reached', 'billing_not_active', 'insufficient_balance', 'token_quota_exceeded']);
+const githubSignInErrors = new Map([
+  ['incorrect_client_credentials', 'credentials'],
+  ['bad_verification_code', 'callback'],
+  ['redirect_uri_mismatch', 'callback'],
+  ['unverified_user_email', 'identity']
+]);
 const headers = {
   'Cache-Control': 'no-store',
   'Referrer-Policy': 'no-referrer',
@@ -144,8 +150,9 @@ function validIdentity(data) {
 }
 
 function fetchGitHub(url, options = {}) {
+  // Handle non-2xx responses locally so credentials never follow redirects.
   return fetch(url, {
-    ...options, redirect: 'error', signal: AbortSignal.timeout(7000),
+    ...options, redirect: 'manual', signal: AbortSignal.timeout(7000),
     headers: {
       'Accept': 'application/json',
       'User-Agent': 'chen-fo-site-assistant',
@@ -187,16 +194,20 @@ async function endLogin(url, env, settings) {
     });
     const credentials = await tokenResponse.json().catch(() => null);
     if (!tokenResponse.ok || typeof credentials?.access_token !== 'string' || !credentials.access_token) {
-      if (credentials?.error === 'incorrect_client_credentials') phase = 'credentials';
-      if (credentials?.error === 'bad_verification_code' || credentials?.error === 'redirect_uri_mismatch') phase = 'callback';
-      if (credentials?.error === 'unverified_user_email') phase = 'identity';
+      const error = credentials?.error;
+      phase = githubSignInErrors.get(error) || phase;
+      console.warn('Site assistant GitHub OAuth', 'token', tokenResponse.status,
+        githubSignInErrors.has(error) ? error : credentials ? 'unexpected-response' : 'invalid-json');
       return oauthResult(settings.origin, null, phase);
     }
     phase = 'identity';
     const profileResponse = await fetchGitHub('https://api.github.com/user', {
       headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + credentials.access_token}
     });
-    if (!profileResponse.ok) return oauthResult(settings.origin, null, phase);
+    if (!profileResponse.ok) {
+      console.warn('Site assistant GitHub OAuth', 'identity', profileResponse.status);
+      return oauthResult(settings.origin, null, phase);
+    }
     const account = await profileResponse.json();
     const identity = {id: String(account?.id), login: account?.login};
     if (!validIdentity(identity)) return oauthResult(settings.origin, null, phase);
@@ -204,7 +215,8 @@ async function endLogin(url, env, settings) {
       ...identity, challenge: request.challenge, nonce: crypto.randomUUID()
     }, 120);
     return oauthResult(settings.origin, ticket);
-  } catch {
+  } catch (error) {
+    console.warn('Site assistant GitHub OAuth', phase, error?.name === 'TimeoutError' ? 'timeout' : 'request-failed');
     return oauthResult(settings.origin, null, phase);
   }
 }
@@ -320,7 +332,7 @@ async function complete(env, endpoint, context, language, turns) {
     : {max_tokens: 500};
   try {
     const response = await fetch(endpoint, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(25000),
       headers: {'Authorization': 'Bearer ' + env.HIGHLAND_API_KEY, 'Content-Type': 'application/json'},
       body: JSON.stringify({
         model,
