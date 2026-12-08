@@ -63,8 +63,8 @@ function redirect(to) {
   return new Response(null, {status: 302, headers: {...headers, Location: to}});
 }
 
-function oauthResult(origin, code) {
-  return redirect(origin + '/' + (code ? '#day-lab-assistant-auth=' + code : '#day-lab-assistant-error=signin'));
+function oauthResult(origin, code, reason = 'callback') {
+  return redirect(origin + '/' + (code ? '#day-lab-assistant-auth=' + code : '#day-lab-assistant-error=' + reason));
 }
 
 function base64url(bytes) {
@@ -143,8 +143,8 @@ function validIdentity(data) {
     typeof data.login === 'string' && loginPattern.test(data.login);
 }
 
-async function fetchGitHub(url, options = {}) {
-  const response = await fetch(url, {
+function fetchGitHub(url, options = {}) {
+  return fetch(url, {
     ...options, redirect: 'error', signal: AbortSignal.timeout(7000),
     headers: {
       'Accept': 'application/json',
@@ -152,8 +152,6 @@ async function fetchGitHub(url, options = {}) {
       ...options.headers
     }
   });
-  if (!response.ok) throw unauthorized();
-  return response.json();
 }
 
 async function beginLogin(url, env, settings) {
@@ -171,31 +169,43 @@ async function beginLogin(url, env, settings) {
 }
 
 async function endLogin(url, env, settings) {
+  let phase = 'upstream';
   try {
     const state = url.searchParams.get('state');
     const request = await readToken(env, 'github-state', state);
     const code = url.searchParams.get('code');
-    if (!code || !request || request.callback !== url.origin + url.pathname ||
-        !env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return oauthResult(settings.origin);
-    const credentials = await fetchGitHub('https://github.com/login/oauth/access_token', {
+    if (url.searchParams.get('error') === 'access_denied') return oauthResult(settings.origin, null, 'cancelled');
+    if (!code || !request || request.callback !== url.origin + url.pathname) return oauthResult(settings.origin);
+    const clientSecret = env.GITHUB_CLIENT_SECRET?.trim();
+    if (!env.GITHUB_CLIENT_ID || !clientSecret) return oauthResult(settings.origin, null, 'credentials');
+    const tokenResponse = await fetchGitHub('https://github.com/login/oauth/access_token', {
       method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
       body: new URLSearchParams({
-        client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code,
+        client_id: env.GITHUB_CLIENT_ID, client_secret: clientSecret, code,
         redirect_uri: request.callback, code_verifier: await sign(env, 'github-pkce.' + state)
       })
     });
-    if (typeof credentials?.access_token !== 'string' || !credentials.access_token) return oauthResult(settings.origin);
-    const account = await fetchGitHub('https://api.github.com/user', {
+    const credentials = await tokenResponse.json().catch(() => null);
+    if (!tokenResponse.ok || typeof credentials?.access_token !== 'string' || !credentials.access_token) {
+      if (credentials?.error === 'incorrect_client_credentials') phase = 'credentials';
+      if (credentials?.error === 'bad_verification_code' || credentials?.error === 'redirect_uri_mismatch') phase = 'callback';
+      if (credentials?.error === 'unverified_user_email') phase = 'identity';
+      return oauthResult(settings.origin, null, phase);
+    }
+    phase = 'identity';
+    const profileResponse = await fetchGitHub('https://api.github.com/user', {
       headers: {'Accept': 'application/vnd.github+json', 'Authorization': 'Bearer ' + credentials.access_token}
     });
+    if (!profileResponse.ok) return oauthResult(settings.origin, null, phase);
+    const account = await profileResponse.json();
     const identity = {id: String(account?.id), login: account?.login};
-    if (!validIdentity(identity)) return oauthResult(settings.origin);
+    if (!validIdentity(identity)) return oauthResult(settings.origin, null, phase);
     const ticket = await signedToken(env, 'exchange', {
       ...identity, challenge: request.challenge, nonce: crypto.randomUUID()
     }, 120);
     return oauthResult(settings.origin, ticket);
   } catch {
-    return oauthResult(settings.origin);
+    return oauthResult(settings.origin, null, phase);
   }
 }
 

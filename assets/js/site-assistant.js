@@ -89,8 +89,22 @@
     unavailable: ['The assistant is temporarily unavailable. Try again shortly.', '助手暂时无法使用，请稍后再试。'],
     invalid: ['This message could not be read. Try a shorter question.', '这条消息无法处理，可以试试更短的问题。'],
     loginFailed: ['Sign-in could not finish. Try again.', '登录未完成，请再试一次。'],
+    loginCancelled: ['GitHub sign-in was cancelled.', 'GitHub 登录已取消。'],
+    loginCallback: ['The GitHub sign-in response could not be verified. Start sign-in again.', '无法验证 GitHub 的登录返回，请重新发起登录。'],
+    loginCredentials: ['GitHub sign-in is misconfigured. The site owner needs to check the setup.', 'GitHub 登录配置有误，需要站主检查设置。'],
+    loginUpstream: ['GitHub sign-in is temporarily unavailable. Try again shortly.', 'GitHub 登录暂时不可用，请稍后再试。'],
+    loginIdentity: ['The assistant could not read your GitHub profile. Try signing in again.', '小助手无法读取你的 GitHub 账号资料，请重新登录。'],
+    loginTab: ['This tab lost the sign-in session. Start sign-in again in this tab.', '此标签页丢失了登录会话，请在当前标签页重新发起登录。'],
+    loginExchange: ['The assistant could not complete sign-in with its server. Try signing in again.', '小助手未能向服务器完成登录验证，请重新登录。'],
     browserStorage: ['Allow this site’s session storage to sign in.', '请允许此网站使用会话存储，再尝试登录。']
   };
+  const callbackErrors = new Map([
+    ['cancelled', 'loginCancelled'],
+    ['callback', 'loginCallback'],
+    ['credentials', 'loginCredentials'],
+    ['upstream', 'loginUpstream'],
+    ['identity', 'loginIdentity']
+  ]);
   const serverErrors = new Set(['daily_limit', 'site_limit', 'provider_quota', 'provider_busy', 'unavailable', 'unauthorized', 'invalid']);
 
   let language = window.dayLabLocale?.language || get(local, 'day-lab-language') ||
@@ -277,10 +291,11 @@
     const authorized = location.hash.startsWith(callbackPrefix);
     if (!authorized && !location.hash.startsWith(callbackErrorPrefix)) return null;
     const code = authorized ? location.hash.slice(callbackPrefix.length) : '';
+    const error = authorized ? '' : callbackErrors.get(location.hash.slice(callbackErrorPrefix.length)) || 'loginFailed';
     history.replaceState(history.state, '', location.pathname + location.search);
     const pending = readJSON(session, loginKey);
     remove(session, loginKey);
-    return {code, pending};
+    return {code, pending, error};
   }
 
   async function restoreSession() {
@@ -293,9 +308,14 @@
     try {
       if (callback) {
         const {code, pending} = callback;
-        if (!code || typeof pending?.verifier !== 'string') throw new Error('loginFailed');
-        const data = await request('/auth/exchange', {code, verifier: pending.verifier});
-        acceptSession(data, data.token);
+        if (!code) throw new Error(callback.error || 'loginFailed');
+        if (typeof pending?.verifier !== 'string' || !pending.verifier) throw new Error('loginTab');
+        try {
+          const data = await request('/auth/exchange', {code, verifier: pending.verifier});
+          acceptSession(data, data.token);
+        } catch {
+          throw new Error('loginExchange');
+        }
         const target = new URL(pending.returnPath || '/', location.origin);
         if (target.origin === location.origin && target.pathname + target.search !== location.pathname + location.search) {
           set(session, 'site-assistant:open:v1', '1');
@@ -309,7 +329,9 @@
       }
     } catch (failure) {
       if (callback || failure.message === 'unauthorized') endSession();
-      error = callback ? 'loginFailed' : (failure.message === 'unauthorized' ? 'unauthorized' : 'unavailable');
+      error = callback
+        ? (Object.hasOwn(labels, failure.message) ? failure.message : 'loginFailed')
+        : (failure.message === 'unauthorized' ? 'unauthorized' : 'unavailable');
     } finally {
       checking = false;
       render();
