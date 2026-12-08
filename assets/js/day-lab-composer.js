@@ -11,6 +11,7 @@
   const locale = window.dayLabLocale;
   const translate = (english, chinese) => locale.language === 'zh-CN' ? chinese : english;
   const labels = [...composer.querySelectorAll('[data-comment-zh]')].map(node => [node, node.textContent]);
+  const unified = composer.hasAttribute('data-unified-auth');
   const publicRecipes = JSON.parse(byId('lab-catalog').textContent);
   const categories = [...new Set([...publicRecipes.map(recipe => recipe.kind), 'Coffee', 'Tea', 'Matcha', 'Cocoa', 'Blends', 'Cooking', 'Home DIY', 'Gardening'])];
   let copied = false;
@@ -19,6 +20,14 @@
     const bytes = new TextEncoder().encode(JSON.stringify(data));
     const base64 = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join(''));
     return '<!-- day-lab:v1 ' + base64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') + ' -->';
+  }
+
+  function attachmentMarker(recipe, lang) {
+    const data = JSON.stringify({ type: 'attachment', lang, recipe }, null, 2);
+    // JSON escapes keep recipe text reversible and the Markdown HTML comment intact.
+    const escaped = data.replace(/[<>&]/g, char => ({ '<': '\\u003c', '>': '\\u003e', '&': '\\u0026' })[char])
+      .replace(/--/g, '\\u002d\\u002d');
+    return '\n\n<!-- day-lab:recipe-v1\n' + escaped + '\n-->\n\n';
   }
 
   // Only the catalog owner uses the GitHub issue handoff.
@@ -63,7 +72,7 @@
     hostElement.append(instructions, raw, copy, document.createTextNode(' '), link);
   }
 
-  window.dayLabHandoff = { marker, issue };
+  window.dayLabHandoff = { marker, issue, attachmentMarker };
 
   function translateForm() {
     for (const [node, english] of labels) node.textContent = translate(english, node.dataset.commentZh);
@@ -137,11 +146,13 @@
     event.preventDefault();
     const recipe = readAttachment();
     if (!recipe) return;
-    const data = JSON.stringify({ type: 'attachment', lang: locale.language, recipe }, null, 2);
-    // JSON escapes keep recipe text reversible and the Markdown HTML comment intact.
-    const escaped = data.replace(/[<>&]/g, char => ({ '<': '\\u003c', '>': '\\u003e', '&': '\\u0026' })[char])
-      .replace(/--/g, '\\u002d\\u002d');
-    const attachment = '\n\n<!-- day-lab:recipe-v1\n' + escaped + '\n-->\n\n';
+    if (unified) {
+      document.dispatchEvent(new CustomEvent('day-lab:attachment', {detail: {recipe, lang: locale.language}}));
+      composer.open = false;
+      byId('day-lab-comment-body').focus();
+      return;
+    }
+    const attachment = attachmentMarker(recipe, locale.language);
     try {
       await navigator.clipboard.writeText(attachment);
     } catch {
