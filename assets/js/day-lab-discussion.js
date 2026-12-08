@@ -2,15 +2,33 @@
   'use strict';
 
   const panel = document.getElementById('recipe-discussion');
+  const title = document.getElementById('discussion-title');
   const thread = document.getElementById('recipe-thread');
   const link = document.getElementById('discussion-link');
   const help = document.getElementById('discussion-help');
   const prompt = help.textContent;
+  const heading = title.textContent;
+  const findDiscussion = link.textContent;
+  const loadError = 'The embedded discussion could not load. You can look for this recipe’s thread on GitHub.';
   const config = panel.dataset;
   const repository = 'https://github.com/' + config.repo;
   let projectId = null;
   let componentScript;
   let componentFailed = false;
+  let helpMessage = prompt;
+  let linkLabel = findDiscussion;
+
+  function renderLabels() {
+    const text = source => window.dayLabLocale?.text(source) ?? source;
+    title.textContent = text(heading);
+    help.textContent = text(helpMessage);
+    link.textContent = text(linkLabel);
+  }
+
+  document.addEventListener('day-lab:language', () => {
+    renderLabels();
+    thread.firstElementChild?.setAttribute('lang', window.dayLabLocale.language);
+  });
 
   function loadComponent() {
     if (componentScript || customElements.get('giscus-widget')) return;
@@ -21,7 +39,8 @@
     componentScript.crossOrigin = 'anonymous';
     componentScript.addEventListener('error', () => {
       componentFailed = true;
-      help.textContent = 'The embedded discussion could not load. You can look for this recipe’s thread on GitHub.';
+      helpMessage = loadError;
+      renderLabels();
     });
     document.head.append(componentScript);
   }
@@ -38,17 +57,17 @@
     const search = new URL(repository + '/discussions');
     search.searchParams.set('discussions_q', 'in:title "' + term + '"');
     link.href = search.href;
-    link.textContent = 'Find this discussion on GitHub';
+    linkLabel = findDiscussion;
+    helpMessage = componentFailed ? loadError : prompt;
     if (location.protocol === 'file:') {
       const sitePage = new URL(document.querySelector('link[rel="canonical"]').href);
       sitePage.searchParams.set('recipe', projectId);
-      help.textContent = 'Likes and comments are available on the website.';
+      helpMessage = 'Likes and comments are available on the website.';
       link.href = sitePage.href;
-      link.textContent = 'Open this recipe on the website';
-      return;
+      linkLabel = 'Open this recipe on the website';
     }
-    if (componentFailed) return;
-    help.textContent = prompt;
+    renderLabels();
+    if (location.protocol === 'file:' || componentFailed) return;
     loadComponent();
     // A new iframe isolates each recipe, including edits still in flight in the previous one.
     const widget = document.createElement('giscus-widget');
@@ -64,7 +83,7 @@
       emitmetadata: '1',
       inputposition: 'top',
       theme: 'light',
-      lang: 'en',
+      lang: window.dayLabLocale?.language ?? 'en',
     };
     for (const [key, value] of Object.entries(attributes)) widget.setAttribute(key, value);
     thread.append(widget);
@@ -76,16 +95,18 @@
     if (!frame || event.source !== frame.contentWindow) return;
     const update = event.data?.giscus;
     if (typeof update?.error === 'string' && !update.error.includes('Discussion not found')) {
-      help.textContent = 'The embedded discussion is unavailable. You can look for this recipe’s thread on GitHub.';
+      helpMessage = 'The embedded discussion is unavailable. You can look for this recipe’s thread on GitHub.';
+      renderLabels();
       return;
     }
     const discussion = update?.discussion;
     if (!discussion || typeof discussion.url !== 'string') return;
     const path = repository + '/discussions/';
     if (discussion.url.startsWith(path) && /^\d+$/.test(discussion.url.slice(path.length))) {
-      help.textContent = prompt;
+      helpMessage = prompt;
       link.href = discussion.url;
-      link.textContent = 'Open this discussion on GitHub';
+      linkLabel = 'Open this discussion on GitHub';
+      renderLabels();
     }
   });
 })();
