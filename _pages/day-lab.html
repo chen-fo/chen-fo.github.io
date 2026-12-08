@@ -96,5 +96,6 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
     <div id="notice" role="status"></div>
     <script id="lab-catalog" type="application/json">{{ site.data.day_lab | jsonify | replace: '<', '\u003c' }}</script>
     <script src="{{ '/assets/js/day-lab.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+    {% include site-assistant.html %}
   </body>
 </html>

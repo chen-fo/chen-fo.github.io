@@ -1,0 +1,23 @@
+---
+layout: null
+sitemap: false
+---
+{%- assign about = site.pages | where: 'url', '/' | first -%}
+{
+  "name": {{ site.first_name | append: ' ' | append: site.last_name | strip | jsonify }},
+  "about": {{ about.content | strip_html | strip | truncate: 5000 | jsonify }},
+  "address": {{ about.profile.address | strip_html | normalize_whitespace | jsonify }},
+  "zhihu": {{ site.zhihu_url | jsonify }},
+  "linkedin": {{ site.linkedin_username | prepend: 'https://www.linkedin.com/in/' | jsonify }},
+  "posts": [
+    {%- for post in site.posts limit: 20 -%}
+      {%- assign excerpt = post.description | default: post.excerpt -%}
+      {
+        "path": {{ post.url | jsonify }},
+        "title": {{ post.title | jsonify }},
+        "excerpt": {{ excerpt | strip_html | normalize_whitespace | truncate: 280 | jsonify }}
+      }{% unless forloop.last %},{% endunless %}
+    {%- endfor -%}
+  ],
+  "recipes": {{ site.data.day_lab | jsonify }}
+}

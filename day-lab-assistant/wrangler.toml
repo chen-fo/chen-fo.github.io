@@ -1,0 +1,19 @@
+name = "site-assistant"
+main = "src/worker.mjs"
+compatibility_date = "2025-06-01"
+keep_vars = true
+
+[vars]
+SITE_ORIGIN = "https://chen-fo.github.io"
+OWNER_GITHUB_ID = "231219656"
+VISITOR_DAILY_LIMIT = "10"
+SITE_VISITOR_DAILY_LIMIT = "0"
+HIGHLAND_CHAT_URL = "https://www.highland-api.top/v1/chat/completions"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "site-assistant"
+database_id = "a679ea17-4bec-4a27-ae28-dcaf16e93cf4"
+
+[triggers]
+crons = ["15 17 * * *"]

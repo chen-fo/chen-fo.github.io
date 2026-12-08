@@ -8,4 +8,7 @@ _site
 .tweet-cache
 Gemfile.lock
 vendor
+day-lab-assistant/.dev.vars*
+day-lab-assistant/.env*
+day-lab-assistant/.wrangler/
 
