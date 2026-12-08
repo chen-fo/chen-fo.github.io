@@ -243,7 +243,6 @@
 
   function renderAccount() {
     if (!accountReady) return;
-    document.dispatchEvent(new CustomEvent('day-lab:viewer', {detail: {login: account.viewer?.login || ''}}));
     resetReaction();
     if (likePanel.open && selected) updateReaction('GET');
     render();

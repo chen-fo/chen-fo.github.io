@@ -3,6 +3,7 @@
 
   const byId = id => document.getElementById(id);
   const panel = byId('day-lab-community');
+  const unifiedAuth = panel.hasAttribute('data-unified-auth');
   const catalog = JSON.parse(byId('lab-catalog').textContent);
   const locale = window.dayLabLocale;
   const repository = 'https://github.com/' + panel.dataset.repo;
@@ -10,6 +11,7 @@
   const list = byId('community-comments');
   const dialog = byId('community-recipe');
   const replyDialog = byId('day-lab-reply-dialog');
+  const catalogEditor = byId('catalog-editor');
   const replyStorageKey = 'day-lab:reply:' + panel.dataset.repo;
   const pendingReplyCounts = new Map();
   let replyParentId = null;
@@ -33,12 +35,13 @@
   let syncAttempt = 0;
   const syncDelays = [1500, 3500, 7000, 12000, 20000, 30000, 45000];
   let openedComment = null;
-  let manage = new URL(location.href).searchParams.get('manage') === '1';
-  let viewer = null;
+  let legacyViewer = '';
   let editing = null;
   let editingLanguage = null;
   const owner = panel.dataset.repo.split('/')[0];
-  const isManaging = () => manage || viewer === owner;
+  const isManaging = () => unifiedAuth
+    ? window.siteAccount?.viewer?.owner === true
+    : legacyViewer === owner.toLowerCase();
 
   const label = (english, chinese) => locale.language === 'zh-CN' ? chinese : english;
 
@@ -276,16 +279,12 @@
     link.href = reviewURL();
     link.textContent = label('View reviews on GitHub', '在 GitHub 上查看评价');
     byId('community-title').textContent = label('Community comments', '公共评论区');
-    const manageLink = byId('community-manage');
-    const manageURL = new URL(location.href);
-    manageURL.searchParams.delete('manage');
-    manageLink.href = manageURL.href;
-    manageLink.hidden = !manage;
-    manageLink.textContent = label('Exit owner view', '退出站主视图');
     byId('community-refresh').textContent = label('Refresh comments', '刷新留言');
-    byId('catalog-tools').hidden = !isManaging();
-    byId('catalog-add').textContent = label('Add to main list', '新增主配方');
-    byId('catalog-edit').textContent = label('Edit this recipe', '编辑本配方');
+    const managing = isManaging();
+    byId('catalog-tools').hidden = !managing;
+    byId('catalog-add').textContent = label('Add recipe', '新增配方');
+    byId('catalog-edit').textContent = label('Edit selected recipe', '编辑当前配方');
+    if (!managing && catalogEditor.open) catalogEditor.close();
     const comments = visibleComments;
     // Metadata can arrive between pressing a reply button and releasing it.
     if (commentsSnapshot !== renderedSnapshot || locale.language !== renderedLanguage) {
@@ -432,8 +431,8 @@
       option.dataset.kind = kind;
       return option;
     }));
-    byId('catalog-editor-title').textContent = record ? label('Edit this recipe', '编辑本配方') : label('Add to main list', '新增主配方');
-    byId('catalog-editor').querySelector('.catalog-owner-note').textContent = label(
+    byId('catalog-editor-title').textContent = record ? label('Edit this recipe', '编辑本配方') : label('Add recipe', '新增配方');
+    catalogEditor.querySelector('.catalog-owner-note').textContent = label(
       'Confirm with the ' + owner + ' account on GitHub to publish these changes.',
       '使用 ' + owner + ' 账号在 GitHub 上确认，即可发布更改。'
     );
@@ -454,7 +453,7 @@
     byId('catalog-submit').textContent = label('Continue on GitHub', '前往 GitHub 确认');
     byId('catalog-cancel').textContent = locale.text('Cancel');
     byId('catalog-handoff-link').replaceChildren();
-    byId('catalog-editor').showModal();
+    catalogEditor.showModal();
     byId('catalog-name').focus();
   }
 
@@ -518,7 +517,7 @@
     const record = catalog.find(item => item.id === projectId);
     if (record) openCatalogEditor(record);
   });
-  byId('catalog-cancel').addEventListener('click', () => byId('catalog-editor').close());
+  byId('catalog-cancel').addEventListener('click', () => catalogEditor.close());
   byId('community-close').addEventListener('click', () => dialog.close());
   byId('day-lab-reply-close').addEventListener('click', () => replyDialog.close());
   replyDialog.addEventListener('close', () => {
@@ -534,20 +533,12 @@
     if (trigger) trigger.focus({preventScroll: true});
     openedComment = null;
   });
-  byId('community-manage').addEventListener('click', event => {
-    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    event.preventDefault();
-    manage = false;
-    history.replaceState(history.state, '', byId('community-manage').href);
+  if (unifiedAuth) document.addEventListener('site-account:change', render);
+  else document.addEventListener('day-lab:viewer', event => {
+    legacyViewer = event.detail?.login?.toLowerCase() || '';
     render();
   });
-  document.addEventListener('day-lab:viewer', event => {
-    const login = event.detail?.login || null;
-    if (login === viewer) return;
-    viewer = login;
-    render();
-  });
-  if (panel.hasAttribute('data-unified-auth')) document.addEventListener('day-lab:comment-posted', event => {
+  if (unifiedAuth) document.addEventListener('day-lab:comment-posted', event => {
     const comment = event.detail;
     if (!comment?.id || !comment.createdAt) return;
     postedComments.set(comment.id, {comment, expires: Date.now() + 5 * 60 * 1000});
@@ -560,11 +551,6 @@
   document.addEventListener('day-lab:select', event => {
     projectId = event.detail.projectId;
     byId('catalog-edit').hidden = !projectId;
-    if (manage) {
-      const exitURL = new URL(location.href);
-      exitURL.searchParams.delete('manage');
-      byId('community-manage').href = exitURL.href;
-    }
   });
   document.addEventListener('day-lab:discussion-count', event => {
     const {number, count} = event.detail || {};
