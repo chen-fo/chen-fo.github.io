@@ -173,17 +173,21 @@ test('the chat route sends public evidence as data and keeps each account’s tu
   };
   const requests = [];
   const feedRequests = [];
+  const cocoa = {id: 'base-8', name: 'Light Cocoa', ingredients: [], zh: {name: '清爽可可水'}};
+  const cocoaComment = comment(103, 'where is scotland alice coffee', {projectId: cocoa.id});
+  let modelAnswer = () => requests.length === 1 ? 'Sample [C1]' : 'Test answer.';
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     const url = new URL(input);
     if (url.href === site + '/assets/data/site-assistant.json') {
-      return Response.json({name: 'Fanke', about: 'Public biography', posts: [], recipes: [latte]});
+      return Response.json({name: 'Fanke', about: 'Public biography', posts: [], recipes: [latte, cocoa]});
     }
     if (url.href === modelURL) {
-      requests.push(JSON.parse(options.body).messages);
-      return Response.json({choices: [{message: {content: requests.length === 1 ? 'Sample [C1]' : 'Test answer.'}}]});
+      const messages = JSON.parse(options.body).messages;
+      requests.push(messages);
+      return Response.json({choices: [{message: {content: modelAnswer(messages)}}]});
     }
     feedRequests.push([url.href, options]);
-    return Response.json(projection([root, reply]));
+    return Response.json(projection([root, reply, cocoaComment]));
   });
   async function ask(id, messages, language) {
     const token = sessionToken(env.SESSION_SECRET, id);
@@ -219,5 +223,22 @@ test('the chat route sends public evidence as data and keeps each account’s tu
     assert.equal(options.body, undefined);
     assert.equal(new Headers(options.headers).has('authorization'), false);
     assert.ok(!decodeURI(url).includes('松针'));
+  }
+
+  for (const [language, question, cited, text, label] of [
+    ['en', 'What do the Light Cocoa comments say?', cocoaComment,
+      `清爽可可水下面有一条留言：“${cocoaComment.body}”`, '原留言'],
+    ['zh-CN', '拿铁的留言说了什么？', root,
+      `They wrote on 拿铁: “${root.body}”`, 'Original comment']
+  ]) {
+    await t.test(`reply language controls the citation with the UI set to ${language}`, async () => {
+      modelAnswer = messages => {
+        const {publicDayLabComments} = JSON.parse(messages.at(-1).content);
+        const source = publicDayLabComments.entries.find(entry => entry.source === cited.url);
+        return `${text} [${source.citation}]`;
+      };
+      const result = await ask('22', [{role: 'user', content: question}], language);
+      assert.equal(result, `${text} [${label}](${cited.url})`);
+    });
   }
 });
