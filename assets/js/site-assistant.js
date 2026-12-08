@@ -70,14 +70,15 @@
     welcome: ['I’m Sprout. I can help you find papers, blog posts, and Day Lab recipes or comments.', '我是小芽。想找论文、翻博客，或者看看 Day Lab 的配方和留言，都可以问我。'],
     here: ['What recipes are in Day Lab?', 'Day Lab 有哪些配方？'],
     starter: ['What does Fanke work on?', '站主在研究什么？'],
-    signinNote: ['Sign in to get 10 messages per day.', '登录后每天可以发送 10 条消息。'],
+    signinNote: ['Sign in for up to 50 messages in any 4-hour period.', '登录后，任意 4 小时内最多发送 50 条消息。'],
     dataNotice: ['This browser stores your chat history.', '聊天记录保存在此浏览器。'],
     loading: ['Checking your session…', '正在检查登录状态…'],
     working: ['Thinking…', '正在思考…'],
     preview: ['Preview · sample replies', '预览 · 示例回答'],
     owner: ['Site owner', '站主'],
     unauthorized: ['Your session ended. Sign in again to continue.', '登录已过期，请重新登录后继续。'],
-    daily_limit: ['You’ve used today’s messages. Your allowance resets at midnight, Shanghai time.', '今天的对话次数已用完，上海时间零点重置。'],
+    daily_limit: ['You’ve reached your daily message limit.', '已达到每日消息上限。'],
+    visitor_limit: ['You’ve reached your 4-hour limit. Each message stops counting 4 hours after you send it.', '最近 4 小时的额度已用完。每条消息发送满 4 小时后，会恢复 1 次额度。'],
     site_limit: ['The assistant has reached its shared daily limit. Try again tomorrow.', '助手今天的总用量已达上限，请明天再试。'],
     provider_quota: ['The assistant’s API balance or token quota is exhausted. The site owner needs to top it up.', '助手的 API 余额或 Token 额度已用完，需要站主补充额度。'],
     provider_busy: ['The AI service is busy. Try again shortly.', 'AI 服务暂时繁忙，请稍后再试。'],
@@ -100,7 +101,7 @@
     ['upstream', 'loginUpstream'],
     ['identity', 'loginIdentity']
   ]);
-  const serverErrors = new Set(['daily_limit', 'site_limit', 'provider_quota', 'provider_busy', 'unavailable', 'unauthorized',
+  const serverErrors = new Set(['visitor_limit', 'daily_limit', 'site_limit', 'provider_quota', 'provider_busy', 'unavailable', 'unauthorized',
     'invalid', 'discussion_login', 'discussion_access', 'discussion_pending', 'not_found']);
   const storedToken = () => get(local, sharedSessionKey) || get(session, sessionKey);
 
@@ -179,7 +180,7 @@
     caption.textContent = preview ? t('preview') : viewer
       ? (viewer.owner ? '@' + viewer.login + ' · ' + t('owner') :
         '@' + viewer.login + (Number.isInteger(remaining) && Number.isInteger(limit)
-          ? (zh() ? ' · 今日剩余 ' + remaining + '/' + limit : ' · ' + remaining + '/' + limit + ' left today') : ''))
+          ? (zh() ? ' · 剩余 ' + remaining + '/' + limit : ' · ' + remaining + '/' + limit + ' messages left') : ''))
       : t(checking ? 'loading' : 'signinNote');
     form.hidden = !canChat;
     send.disabled = sending;

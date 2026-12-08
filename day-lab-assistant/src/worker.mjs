@@ -4,6 +4,7 @@ import {DiscussionError, discussionReaction, postDiscussionComment} from './disc
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {fatal: true});
 const dayLength = 24 * 60 * 60 * 1000;
+const visitorWindow = 4 * 60 * 60 * 1000;
 const shanghaiDate = new Intl.DateTimeFormat('en-CA', {
   year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Shanghai'
 });
@@ -57,7 +58,7 @@ function config(env) {
   return {
     origin: origin.origin,
     owner: String(env.OWNER_GITHUB_ID),
-    visitorLimit: readInteger(env.VISITOR_DAILY_LIMIT, 10, 1000),
+    visitorLimit: readInteger(env.VISITOR_FOUR_HOUR_LIMIT, 50, 1000),
     totalLimit: readInteger(env.SITE_VISITOR_DAILY_LIMIT, 0, 100000)
   };
 }
@@ -281,10 +282,10 @@ function viewerFor(settings, identity) {
   return {id: identity.id, login: identity.login, owner: identity.id === settings.owner, community: Boolean(identity.sessionId)};
 }
 
-async function allowance(env, settings, viewer, day = shanghaiDate.format(Date.now())) {
+async function allowance(env, settings, viewer, now = Date.now()) {
   if (viewer.owner) return {remaining: null, limit: null};
-  const row = await env.DB.prepare('SELECT requests FROM visitor_usage WHERE day = ? AND github_id = ?')
-    .bind(day, viewer.id).first();
+  const row = await env.DB.prepare('SELECT COUNT(*) AS requests FROM visitor_chat_requests WHERE github_id = ? AND created_at > ?')
+    .bind(viewer.id, now - visitorWindow).first();
   return {remaining: Math.max(0, settings.visitorLimit - (row?.requests ?? 0)), limit: settings.visitorLimit};
 }
 
@@ -373,30 +374,25 @@ function providerSettings(env) {
   return url.href;
 }
 
-async function reserve(env, settings, viewer, day) {
+async function reserve(env, settings, viewer) {
   if (viewer.owner) return {remaining: null, limit: null};
-  if (!settings.visitorLimit) return {error: 'daily_limit', remaining: 0, limit: 0};
+  if (!settings.visitorLimit) return {error: 'visitor_limit', remaining: 0, limit: 0};
+  const now = Date.now();
+  const day = shanghaiDate.format(now);
+  const id = crypto.randomUUID();
   // One SQLite statement checks both limits and reserves the request across Worker instances.
-  const row = await env.DB.prepare(`
-    INSERT INTO visitor_usage(day, github_id, requests)
-    SELECT ?1, ?2, 1
-    WHERE ?3 = 0 OR (SELECT COALESCE(SUM(requests), 0) FROM visitor_usage WHERE day = ?1) < ?3
-    ON CONFLICT(day, github_id) DO UPDATE SET requests = requests + 1
-    WHERE requests < ?4
-    RETURNING requests
-  `).bind(day, viewer.id, settings.totalLimit, settings.visitorLimit).first();
-  if (row) return {remaining: settings.visitorLimit - row.requests, limit: settings.visitorLimit};
-  const available = await allowance(env, settings, viewer, day);
-  return {...available, error: available.remaining ? 'site_limit' : 'daily_limit'};
-}
-
-async function restoreAllowance(env, settings, viewer, day) {
-  if (viewer.owner) return {remaining: null, limit: null};
-  const row = await env.DB.prepare(`
-    UPDATE visitor_usage SET requests = requests - 1
-    WHERE day = ? AND github_id = ? AND requests > 0 RETURNING requests
-  `).bind(day, viewer.id).first();
-  return {remaining: settings.visitorLimit - (row?.requests ?? 0), limit: settings.visitorLimit};
+  const reservation = await env.DB.prepare(`
+    INSERT INTO visitor_chat_requests (id, github_id, created_at, day)
+    SELECT ?1, ?2, ?3, ?4
+    WHERE (SELECT COUNT(*) FROM visitor_chat_requests WHERE github_id = ?2 AND created_at > ?5) < ?6
+      AND (?7 = 0 OR
+        (SELECT COUNT(*) FROM visitor_chat_requests WHERE day = ?4)
+        + (SELECT COALESCE(SUM(requests), 0) FROM visitor_usage WHERE day = ?4) < ?7)
+    RETURNING id
+  `).bind(id, viewer.id, now, day, now - visitorWindow, settings.visitorLimit, settings.totalLimit).first();
+  const available = await allowance(env, settings, viewer, now);
+  if (reservation) return {...available, reservationId: reservation.id};
+  return {...available, error: settings.totalLimit && available.remaining ? 'site_limit' : 'visitor_limit'};
 }
 
 function providerError(status, payload) {
@@ -498,14 +494,17 @@ async function complete(env, endpoint, {site, community}, language, turns) {
 async function chat(request, env, settings, viewer) {
   const {turns, introduction, ...location} = readChat(await bodyJson(request, 65536));
   const endpoint = introduction ? null : providerSettings(env);
-  const day = shanghaiDate.format(Date.now());
-  let available = await reserve(env, settings, viewer, day);
+  const {reservationId, ...initialAllowance} = await reserve(env, settings, viewer);
+  let available = initialAllowance;
   if ('error' in available) return json(settings.origin, available, 429);
   if (introduction) return json(settings.origin, {answer: introduction, ...available});
   const context = await loadSiteContext(env, location);
   const result = await complete(env, endpoint, context, location.language, turns);
   if (result.error) {
-    if (result.refund) available = await restoreAllowance(env, settings, viewer, day);
+    if (result.refund && reservationId) {
+      await env.DB.prepare('DELETE FROM visitor_chat_requests WHERE id = ?').bind(reservationId).run();
+      available = await allowance(env, settings, viewer);
+    }
     return json(settings.origin, {error: result.error, ...available}, result.status);
   }
   return json(settings.origin, {answer: result.answer, ...available});
@@ -588,9 +587,12 @@ export default {
     }
   },
   async scheduled(_controller, env) {
-    const oldDay = shanghaiDate.format(Date.now() - 7 * dayLength);
+    const now = Date.now();
+    const oldDay = shanghaiDate.format(now - 7 * dayLength);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM visitor_usage WHERE day < ?').bind(oldDay),
+      env.DB.prepare('DELETE FROM visitor_chat_requests WHERE day < ? AND created_at <= ?')
+        .bind(shanghaiDate.format(now), now - visitorWindow),
       env.DB.prepare('DELETE FROM redeemed_codes WHERE expires_at <= ?').bind(seconds()),
       env.DB.prepare('DELETE FROM github_sessions WHERE expires_at <= ?').bind(seconds()),
       env.DB.prepare('DELETE FROM day_lab_discussion_creation WHERE expires_at <= ?').bind(seconds())

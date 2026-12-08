@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createHash, randomBytes} from 'node:crypto';
+import {createHash, createHmac, randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
@@ -66,7 +66,7 @@ function d1(t) {
   };
 }
 
-function fixture(t, {settings, github}) {
+function fixture(t, {settings, github, model}) {
   const env = {
     SITE_ORIGIN: origin, OWNER_GITHUB_ID: '1', SESSION_SECRET: 'site-session-secret-test-fixture',
     GITHUB_CLIENT_ID: 'old-client-id', GITHUB_CLIENT_SECRET: 'old-client-secret',
@@ -97,7 +97,7 @@ function fixture(t, {settings, github}) {
     if (url.href === modelUrl) {
       assert.equal(headers.get('authorization'), 'Bearer model-test-key');
       assert.ok(!options.body.includes(userToken));
-      return Response.json({choices: [{message: {content: 'Chat is working.'}}]});
+      return model ? model() : Response.json({choices: [{message: {content: 'Chat is working.'}}]});
     }
     if (github) return github(url, options, headers, userToken);
     assert.fail('Unexpected request: ' + url.href);
@@ -150,7 +150,14 @@ function fixture(t, {settings, github}) {
     }});
   }
 
-  return {login, request, chat, calls, env};
+  function tokenFor(id) {
+    const identity = {id, login: 'test-visitor-' + id, exp: Math.floor(Date.now() / 1000) + 8 * 3600};
+    const payload = Buffer.from(JSON.stringify(identity)).toString('base64url');
+    const signature = createHmac('sha256', env.SESSION_SECRET).update('session.' + payload).digest('base64url');
+    return payload + '.' + signature;
+  }
+
+  return {login, request, chat, calls, env, tokenFor};
 }
 
 test('legacy login still works while shared sign-in is unconfigured', async t => {
@@ -160,7 +167,7 @@ test('legacy login still works while shared sign-in is unconfigured', async t =>
   assert.equal(session.viewer.community ?? false, false);
   const response = await chat(session.token);
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).remaining, 9);
+  assert.equal((await response.json()).remaining, 49);
   const comment = await request('/day-lab/comment', {token: session.token, data: {body: 'Example.'}});
   assert.ok(comment.status >= 400);
   assert.ok(calls.every(call => call.url.href !== githubApi + '/graphql'));
@@ -177,7 +184,7 @@ test('bare greetings and identity questions introduce Sprout in the visitor’s 
   assert.equal(chinese.status, 200);
   const chineseReply = await chinese.json();
   assert.equal(chineseReply.answer, '嗨，我是小芽 🌱');
-  assert.equal(chineseReply.remaining, 9);
+  assert.equal(chineseReply.remaining, 49);
 
   const english = await request('/chat', {token, data: {
     language: 'zh-CN', messages: [{role: 'user', content: 'Hello!'}]
@@ -192,8 +199,112 @@ test('bare greetings and identity questions introduce Sprout in the visitor’s 
   const identityReply = await identity.json();
   assert.match(identityReply.answer, /小芽/);
   assert.match(identityReply.answer, /机器人/);
-  assert.equal(identityReply.remaining, 7);
+  assert.equal(identityReply.remaining, 47);
   assert.equal(calls.length, before);
+});
+
+function sendGreeting(request, token) {
+  return request('/chat', {token, data: {
+    language: 'en', messages: [{role: 'user', content: 'Hello!'}]
+  }});
+}
+
+test('concurrent requests enforce the 50-message quota for each visitor', async t => {
+  const {request, tokenFor} = fixture(t, {});
+  const visitor = tokenFor('42');
+  const attempts = await Promise.all(Array.from({length: 60}, () => sendGreeting(request, visitor)));
+  assert.equal(attempts.filter(response => response.status === 200).length, 50);
+  assert.equal(attempts.filter(response => response.status === 429).length, 10);
+  const blocked = await attempts.find(response => response.status === 429).json();
+  assert.equal(blocked.error, 'visitor_limit');
+  assert.equal(blocked.limit, 50);
+  assert.equal(blocked.remaining, 0);
+
+  const other = await sendGreeting(request, tokenFor('43'));
+  assert.equal(other.status, 200);
+  assert.equal((await other.json()).remaining, 49);
+  const owner = await sendGreeting(request, tokenFor('1'));
+  assert.equal(owner.status, 200);
+  const ownerReply = await owner.json();
+  assert.equal(ownerReply.limit, null);
+  assert.equal(ownerReply.remaining, null);
+});
+
+test('used slots expire individually after four hours even across Shanghai midnight', async t => {
+  const hour = 60 * 60 * 1000;
+  const start = Date.parse('2026-12-08T15:20:00Z');
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  const {request, tokenFor} = fixture(t, {});
+  const token = tokenFor('42');
+  const remaining = async () => {
+    const response = await request('/session', {token});
+    assert.equal(response.status, 200);
+    return (await response.json()).remaining;
+  };
+  async function sendBatch(count) {
+    const replies = await Promise.all(Array.from({length: count}, () => sendGreeting(request, token)));
+    assert.ok(replies.every(response => response.status === 200));
+  }
+
+  await sendBatch(25);
+  now = start + hour;
+  assert.equal(await remaining(), 25);
+  await sendBatch(25);
+  now = start + 4 * hour - 1;
+  assert.equal((await sendGreeting(request, token)).status, 429);
+  now = start + 4 * hour;
+  assert.equal(await remaining(), 25);
+  const answer = await sendGreeting(request, token);
+  assert.equal(answer.status, 200);
+  assert.equal((await answer.json()).remaining, 24);
+  now = start + 5 * hour;
+  assert.equal(await remaining(), 49);
+});
+
+test('retryable provider errors return the reserved slot while other failures retain it', async t => {
+  const statuses = [429, 500];
+  const {request, chat, tokenFor} = fixture(t, {
+    model: () => Response.json({error: {message: 'Test error'}}, {status: statuses.shift()})
+  });
+  const token = tokenFor('42');
+  assert.equal((await sendGreeting(request, token)).status, 200);
+  const busy = await chat(token);
+  assert.equal(busy.status, 503);
+  const refunded = await busy.json();
+  assert.equal(refunded.error, 'provider_busy');
+  assert.equal(refunded.remaining, 49);
+
+  const unreachable = await chat(token);
+  assert.equal(unreachable.status, 503);
+  const kept = await unreachable.json();
+  assert.equal(kept.error, 'unavailable');
+  assert.equal(kept.remaining, 48);
+});
+
+test('the optional site-wide cap counts legacy same-day usage but keeps the new per-visitor allowance', async t => {
+  let now = Date.parse('2026-12-08T15:20:00Z');
+  t.mock.method(Date, 'now', () => now);
+  const {request, tokenFor, env} = fixture(t, {settings: {SITE_VISITOR_DAILY_LIMIT: '2'}});
+  await env.DB.prepare('INSERT INTO visitor_usage VALUES (?, ?, ?)').bind('2026-12-08', '42', 1).run();
+  await env.DB.prepare('INSERT INTO visitor_usage VALUES (?, ?, ?)').bind('2026-12-07', '42', 100).run();
+  const first = tokenFor('42');
+  const second = tokenFor('43');
+
+  const admitted = await sendGreeting(request, first);
+  assert.equal(admitted.status, 200);
+  assert.equal((await admitted.json()).remaining, 49);
+  const blocked = await sendGreeting(request, second);
+  assert.equal(blocked.status, 429);
+  const allowance = await blocked.json();
+  assert.equal(allowance.error, 'site_limit');
+  assert.equal(allowance.remaining, 50);
+  assert.equal((await sendGreeting(request, tokenFor('1'))).status, 200);
+
+  now = Date.parse('2026-12-08T16:00:00Z');
+  assert.equal((await sendGreeting(request, second)).status, 200);
+  const session = await request('/session', {token: first});
+  assert.equal((await session.json()).remaining, 49);
 });
 
 test('compound greetings and personal response preferences still reach the model', async t => {

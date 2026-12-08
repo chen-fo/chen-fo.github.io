@@ -5,6 +5,16 @@ CREATE TABLE IF NOT EXISTS visitor_usage (
   PRIMARY KEY (day, github_id)
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS visitor_chat_requests (
+  id TEXT PRIMARY KEY,
+  github_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  day TEXT NOT NULL
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS visitor_chat_requests_account_time ON visitor_chat_requests (github_id, created_at);
+CREATE INDEX IF NOT EXISTS visitor_chat_requests_day ON visitor_chat_requests (day);
+
 CREATE TABLE IF NOT EXISTS redeemed_codes (
   nonce TEXT PRIMARY KEY,
   expires_at INTEGER NOT NULL

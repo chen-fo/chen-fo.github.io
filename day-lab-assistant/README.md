@@ -14,7 +14,7 @@ For questions about community feedback, the Worker reads the public comment feed
    - `HIGHLAND_API_KEY` is the Highland API key.
    - `GITHUB_CLIENT_SECRET` is the OAuth client secret.
    - `SESSION_SECRET` is a new random value of at least 32 characters. Generate one with `openssl rand -hex 32`.
-5. Set `site_assistant_api` to the Worker’s public base URL in `_config.yml` and publish the site. Confirm that OAuth returns visitors to their starting page, the owner account shows the owner label, and a visitor account shows 10 available questions.
+5. Set `site_assistant_api` to the Worker’s public base URL in `_config.yml` and publish the site. Confirm that OAuth returns visitors to their starting page, the owner account shows the owner label, and a visitor with no recent messages shows 50 available questions.
 
 [Cloudflare D1 setup](https://developers.cloudflare.com/d1/get-started/) · [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) · [GitHub OAuth](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) · [Highland API quick start](https://highland-api-doc.apifox.cn/8351085m0)
 
@@ -30,4 +30,4 @@ The browser shares the website’s expiring session across tabs. The Worker stor
 
 The browser holds recent conversation turns and preferences for each signed-in account. A chat request sends a bounded window of recent turns and that account’s preferences to Highland along with public site context. D1 stores sign-in exchange and quota records.
 
-The daily allowance resets at midnight in Shanghai. `VISITOR_DAILY_LIMIT` defaults to 10 questions per verified GitHub account. `SITE_VISITOR_DAILY_LIMIT` is a separate site-wide visitor budget and can be disabled by setting it to 0. The Worker recognizes the site owner by `OWNER_GITHUB_ID`, the account’s stable numeric ID.
+`VISITOR_FOUR_HOUR_LIMIT` defaults to 50 questions per verified GitHub account in any rolling four hours. Each counted request frees one slot four hours later. Apply `schema.sql` to D1 before deploying the rolling limit. Prior daily totals lack per-request timestamps, so the new per-account window starts at deployment. `SITE_VISITOR_DAILY_LIMIT` is a separate site-wide visitor budget that resets at midnight in Shanghai and can be disabled by setting it to 0. The Worker recognizes the site owner by `OWNER_GITHUB_ID`, the account’s stable numeric ID.
