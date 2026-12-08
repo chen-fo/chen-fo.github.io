@@ -1,8 +1,8 @@
 {% assign community_repo = site.day_lab_discussions.repo %}
-<section id="day-lab-community" class="card" aria-labelledby="community-title" hidden
+<section id="day-lab-community" class="card" aria-labelledby="community-title"
          data-repo="{{ community_repo | escape }}"
          data-feed="https://raw.githubusercontent.com/{{ community_repo | escape }}/day-lab-community/assets/data/day-lab-community.json">
-  <h2 id="community-title">Likes and comments</h2>
+  <h2 id="community-title">Community comments</h2>
   {% include day-lab-composer.html %}
   {% include day-lab-discussion.html %}
   <p id="community-status" class="muted" role="status"></p>
@@ -14,7 +14,7 @@
   </div>
   <div id="catalog-tools" class="buttons" hidden>
     <button class="btn" id="catalog-add" type="button">Add to main list</button>
-    <button class="btn" id="catalog-edit" type="button">Edit this recipe</button>
+    <button class="btn" id="catalog-edit" type="button" hidden>Edit this recipe</button>
   </div>
 </section>
 

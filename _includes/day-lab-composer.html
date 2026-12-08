@@ -1,3 +1,17 @@
+<details id="mention-picker" class="comment-composer">
+  <summary data-mention-zh="@ 提及配方">@ Mention a recipe</summary>
+  <p class="hint" data-mention-zh="可以直接在评论框输入 @配方名，也可以在下面选一个配方，复制链接后粘贴到评论里。">Type @ followed by a recipe name in your comment, or select a recipe below to copy a link to paste.</p>
+  <div class="field">
+    <label for="mention-search" data-mention-zh="搜索配方（中文或英文）">Find a recipe in English or Chinese</label>
+    <input id="mention-search" type="search" autocomplete="off" aria-controls="mention-options">
+  </div>
+  <div id="mention-options" class="buttons"></div>
+  <div id="mention-manual" class="field" hidden>
+    <label for="mention-transfer" data-mention-zh="手动复制这个链接并粘贴到评论里。">Copy this link and paste it into your comment.</label>
+    <input id="mention-transfer" readonly>
+  </div>
+</details>
+<p id="mention-status" class="hint" role="status"></p>
 <details id="day-lab-compose" class="comment-composer" data-issues-url="https://github.com/{{ site.day_lab_discussions.repo | escape }}/issues/new">
   <summary data-comment-zh="附上配方">Attach a recipe</summary>
   <form id="day-lab-attachment-form">
@@ -43,4 +57,5 @@
   </form>
 </details>
 <p id="comment-status" class="hint" role="status" aria-live="polite"></p>
+<script src="{{ '/assets/js/day-lab-mentions.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ '/assets/js/day-lab-composer.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>

@@ -6,6 +6,7 @@ import json
 import runpy
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 implementation = runpy.run_path(str(Path(__file__).with_name('day-lab-community.py')))
@@ -30,6 +31,11 @@ def issue(number, title, text, author='visitor', **changes):
             'url': f'https://github.com/example/site/issues/{number}', **changes}
 
 
+def discussion(number, title, entries, likes=0):
+    return {'title': title, 'number': number, 'url': f'https://github.com/example/site/discussions/{number}',
+            'reactions': {'totalCount': likes}, 'entries': entries}
+
+
 class CommunityTests(unittest.TestCase):
     def setUp(self):
         self.recipe = {'name': 'Latte', 'emoji': '☕', 'kind': 'Coffee',
@@ -47,6 +53,72 @@ class CommunityTests(unittest.TestCase):
 
     def command(self, number, action, **params):
         return issue(number, 'Day Lab catalog', body(dict(type=action, **params)), 'owner-id')
+
+    def test_shared_and_historical_comments_merge_without_changing_their_sources(self):
+        self.catalog.append(dict(self.recipe, id='base-1', name='Mocha'))
+        old = discussion(10, 'Day Lab recipe [base-0]', [self.review(1)], likes=2)
+        reply = issue(6, '', 'Reply', url=old['url'] + '#discussioncomment-6')
+        old['entries'].extend([reply, reply])
+        review = self.review(2)
+        review['title'] = 'Day Lab review [base-1]'
+        review['entries'] = [issue(3, '', 'Reply to legacy issue')]
+        fresh = self.review(4)
+        fresh['url'] = 'https://github.com/example/site/discussions/12#discussioncomment-4'
+        fresh['body'] = body({'type': 'attachment', 'recipe': self.recipe}, '@Mocha')
+        common = discussion(12, 'Day Lab community', [fresh], likes=5)
+        issues = [review, issue(7, 'Day Lab review [base-1]', 'Closed', state='CLOSED')]
+        other = discussion(11, 'Unrelated announcement', [issue(8, '', 'Other discussion')])
+        discussions = [common, other, old]
+        feed = project(('owner-id', issues, discussions), self.catalog, self.receipts)
+        shared = feed['community']
+        self.assertEqual((shared['number'], shared['url'], shared['likes']), (12, common['url'], 5))
+        comments = shared['comments']
+        self.assertEqual([c['id'] for c in comments], ['I_1', 'I_2', 'I_3', 'I_4', 'I_6'])
+        self.assertEqual([c.get('projectId') for c in comments], ['base-0', 'base-1', 'base-1', None, 'base-0'])
+        self.assertEqual([c['recipe']['name'] for c in comments if 'recipe' in c],
+                         ['Latte', 'Latte (2)', 'Latte (3)'])
+        self.assertEqual(comments[3]['body'], '@Mocha')
+        self.assertEqual(comments[3]['url'], fresh['url'])
+        self.assertEqual(feed['threads']['base-0']['likes'], 2)
+        self.assertEqual(feed, project(('owner-id', issues, list(reversed(discussions))), self.catalog, self.receipts))
+        adopt = self.command(9, 'adopt', commentId=fresh['id'], revision=comments[3]['revision'])
+        for _ in range(2):
+            project(('owner-id', [*issues, adopt], discussions), self.catalog, self.receipts)
+        self.assertEqual(len(self.catalog), 3)
+        self.assertEqual(self.catalog[-1]['source']['url'], fresh['url'])
+
+    def test_no_shared_discussion_yet_still_shows_visible_history(self):
+        old = discussion(4, 'Day Lab recipe [base-0]', [issue(1, '', 'Old comment'),
+                         issue(2, '', 'Moderated', isMinimized=True), issue(3, '', 'Removed', deletedAt='today')])
+        shared = project(('owner-id', [], [old]), self.catalog, self.receipts)['community']
+        self.assertIsNone(shared['number'])
+        self.assertIsNone(shared['url'])
+        self.assertEqual([c['body'] for c in shared['comments']], ['Old comment'])
+
+    def test_read_snapshot_fetches_shared_comments_and_visible_replies(self):
+        common = dict(discussion(12, 'Day Lab community', []), id='D12', comments={'totalCount': 2})
+        other = dict(discussion(14, 'Other announcement', []), id='D14', comments={'totalCount': 0})
+        first = issue(1, '', 'Main', id='C1', isMinimized=False, deletedAt=None, replies={'totalCount': 1})
+        hidden = issue(2, '', 'Moderated', id='C2', isMinimized=True, deletedAt=None, replies={'totalCount': 5})
+        reply = issue(3, '', 'Reply')
+        reads = []
+
+        def query(source, **variables):
+            if 'owner{id}' in source:
+                return {'repository': {'id': 'repo', 'owner': {'id': 'owner-id'}}}
+            key, entries = ('issues', []) if 'issues(states' in source else ('discussions', [other, common])
+            return {'node': {key: {'nodes': entries, 'pageInfo': {'hasNextPage': False}}}}
+
+        def children(node_id, node_type, key, fields):
+            reads.append((node_id, key))
+            return {'D12': [first, hidden], 'C1': [reply]}[node_id]
+
+        read = implementation['read_snapshot']
+        with patch.dict(read.__globals__, query=query, children=children):
+            snapshot = read('example/site', self.catalog)
+        self.assertEqual(reads, [('D12', 'comments'), ('C1', 'replies')])
+        feed = project(snapshot, self.catalog, self.receipts)
+        self.assertEqual([c['body'] for c in feed['community']['comments']], ['Main', 'Reply'])
 
     def test_native_attachment_before_after_or_between_review_paragraphs(self):
         recipe = dict(self.recipe, name='🍵 手冲', steps='保留 <!-- 备注 --> 和 --!>\n加水。')

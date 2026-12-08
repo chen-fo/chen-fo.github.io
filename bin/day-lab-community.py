@@ -27,6 +27,7 @@ RECIPE_BLOCK = re.compile(r'^<!-- day-lab:recipe-v1\r?\n((?:(?!<!--|--!?>).)*)\r
 PROJECT = r'([A-Za-z0-9][A-Za-z0-9_-]{0,100})'
 REVIEW_TITLE = re.compile(r'Day Lab review \[' + PROJECT + r'\]')
 THREAD_TITLE = re.compile(r'Day Lab recipe \[' + PROJECT + r'\]')
+COMMUNITY_TITLE = 'Day Lab community'
 
 
 def unpack_body(body):
@@ -173,20 +174,37 @@ def project(snapshot, catalog, applied):
     known = {p['id'] for p in catalog}
     kinds = PUBLIC_KINDS | {p['kind'] for p in catalog}
     threads = {}
+    community = {'number': None, 'url': None, 'likes': 0, 'comments': []}
+    comments = {}
     commands = []
 
     def thread(project_id):
         return threads.setdefault(project_id, {'number': None, 'url': None, 'likes': 0, 'comments': []})
 
-    for d in discussions:
-        match = THREAD_TITLE.fullmatch(d['title'])
-        if not match or match[1] not in known:
-            continue
-        dest = thread(match[1])
+    def add_comments(entries, project_id):
+        for node in entries:
+            if node['id'] in comments:
+                continue
+            comment = public_comment(node)
+            if comment:
+                if project_id is not None:
+                    comment['projectId'] = project_id
+                comments[node['id']] = comment
+
+    for d in sorted(discussions, key=lambda item: item['number']):
+        project_id = None
+        if d['title'] == COMMUNITY_TITLE:
+            dest = community
+        else:
+            match = THREAD_TITLE.fullmatch(d['title'])
+            if not match or match[1] not in known:
+                continue
+            project_id = match[1]
+            dest = thread(project_id)
         if dest['number'] is not None:
             continue
         dest.update(number=d['number'], url=d['url'], likes=d['reactions']['totalCount'])
-        dest['comments'].extend(c for n in d['entries'] if (c := public_comment(n)))
+        add_comments(d['entries'], project_id)
 
     for issue in issues:
         if issue['state'] != 'OPEN':
@@ -201,25 +219,24 @@ def project(snapshot, catalog, applied):
         match = REVIEW_TITLE.fullmatch(issue['title'])
         if not match or match[1] not in known:
             continue
-        dest = thread(match[1])
-        dest['comments'].extend(c for n in [issue, *issue['entries']] if (c := public_comment(n)))
+        add_comments([issue, *issue['entries']], match[1])
 
     attachments = {}
-    for dest in threads.values():
-        dest['comments'].sort(key=lambda c: (c['createdAt'], c['id']))
-        occupied = set()
-        for comment in dest['comments']:
-            recipe = comment.get('recipe')
-            if not recipe:
-                continue
-            if recipe['kind'] not in kinds:
-                del comment['recipe']
-                del comment['lang']
-                continue
-            recipe['name'] = unique_name(recipe['name'], occupied)
-            comment['revision'] = hashlib.sha256(json_bytes([comment['updatedAt'], comment['lang'], recipe])).hexdigest()
-            attachments[comment['id']] = comment
-        dest['comments'] = [c for c in dest['comments'] if c['body'] or 'recipe' in c]
+    occupied = set()
+    for comment in sorted(comments.values(), key=lambda c: (c['createdAt'], c['id'])):
+        recipe = comment.get('recipe')
+        if recipe:
+            if recipe['kind'] in kinds:
+                recipe['name'] = unique_name(recipe['name'], occupied)
+                comment['revision'] = hashlib.sha256(json_bytes([comment['updatedAt'], comment['lang'], recipe])).hexdigest()
+                attachments[comment['id']] = comment
+            else:
+                del comment['recipe'], comment['lang']
+        if comment['body'] or 'recipe' in comment:
+            community['comments'].append(comment)
+            # Keep pre-migration pages usable while the public HTML and feed update independently.
+            if 'projectId' in comment:
+                thread(comment['projectId'])['comments'].append(comment)
 
     for issue in sorted(commands, key=lambda i: (i['number'], i['id'])):
         _, command = unpack_body(issue['body'])
@@ -229,7 +246,7 @@ def project(snapshot, catalog, applied):
             # Do not log untrusted GitHub content, including Markdown and workflow command strings.
             print(f'Owner decision in issue #{int(issue["number"])} skipped: {error}')
         applied.add(issue['id'])
-    return {'version': 1, 'threads': threads}
+    return {'version': 1, 'community': community, 'threads': threads}
 
 
 def github(method, path, payload=None):
@@ -311,18 +328,18 @@ def read_snapshot(repo, catalog):
     for discussion in paginate(lambda cursor: query(discussion_query, id=repo_id, category=CATEGORY,
                                                     cursor=cursor)['node']['discussions']):
         match = THREAD_TITLE.fullmatch(discussion['title'])
-        if not match or match[1] not in known:
+        if discussion['title'] != COMMUNITY_TITLE and (not match or match[1] not in known):
             continue
         entries = []
         if discussion['comments']['totalCount']:
             fields = FIELDS + ' isMinimized deletedAt'
             for comment in children(discussion['id'], 'Discussion', 'comments', fields + ' replies{totalCount}'):
                 entries.append(comment)
-                if comment['replies']['totalCount'] and not comment['isMinimized']:
+                if comment['replies']['totalCount'] and not comment['isMinimized'] and not comment['deletedAt']:
                     entries.extend(children(comment['id'], 'DiscussionComment', 'replies', fields))
         discussion['entries'] = entries
         discussions.append(discussion)
-    return repo_fields['owner']['id'], issues, sorted(discussions, key=lambda d: d['number'])
+    return repo_fields['owner']['id'], issues, discussions
 
 
 def json_bytes(value):
@@ -387,7 +404,7 @@ def run_sync():
     if previous:
         payload['sha'] = previous['sha']
     github('PUT', content_url, payload)
-    print(f'Published {sum(len(t["comments"]) for t in feed["threads"].values())} reviews and replies.')
+    print(f'Published {len(feed["community"]["comments"])} reviews and replies.')
 
 
 if __name__ == '__main__':

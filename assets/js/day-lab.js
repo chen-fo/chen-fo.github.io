@@ -95,7 +95,7 @@
       renderDetail(selected);
     } else {
       tiles.append(element('p', t('No matching projects.'), 'muted'));
-      byId('detail').replaceChildren();
+      byId('recipe-body').replaceChildren();
     }
     const projectId = selectedId;
     const url = new URL(location.href);
@@ -117,7 +117,7 @@
 
   function renderDetail(project) {
     const display = locale.project(project);
-    const detail = byId('detail');
+    const detail = byId('recipe-body');
     const header = element('div', null, 'cardheader');
     header.append(element('h2', project.emoji + ' ' + display.name), element('span', locale.category(project.kind), 'pill'));
     detail.replaceChildren(header, element('h3', t('Materials and amounts')), ...materialRows(display.ingredients),
@@ -154,6 +154,19 @@
   document.addEventListener('day-lab:language', () => {
     render();
     if (noticeKey) byId('notice').textContent = t(noticeKey);
+  });
+  document.addEventListener('day-lab:open-recipe', event => {
+    const id = event.detail?.projectId;
+    if (!publicIds.has(id)) return;
+    const project = catalog.find(item => item.id === id);
+    if (filter !== null && filter !== project.kind) filter = null;
+    const search = byId('search');
+    if (!matchesQuery(project, search.value.trim().toLowerCase())) search.value = '';
+    selectedId = id;
+    render();
+    const detail = byId('detail');
+    detail.focus({ preventScroll: true });
+    detail.scrollIntoView({ block: 'start' });
   });
   byId('search').addEventListener('input', render);
   render();

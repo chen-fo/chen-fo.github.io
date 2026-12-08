@@ -48,7 +48,14 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
         <div id="filters" class="toolbar" role="group" aria-label="Filter projects" data-i18n-aria-label></div>
         <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials" data-i18n-placeholder data-i18n-aria-label>
         <div id="tiles" class="tiles" role="group" aria-label="Projects" data-i18n-aria-label></div>
-        <section id="detail" class="card" tabindex="-1" aria-label="Project details" data-i18n-aria-label></section>
+        <section id="detail" class="card" tabindex="-1" aria-label="Project details" data-i18n-aria-label>
+          <div id="recipe-body"></div>
+          <details id="recipe-likes">
+            <summary>👍 <span data-i18n>Like this recipe</span><span id="recipe-like-count"></span></summary>
+            <div id="recipe-like-widget"></div>
+            <a id="recipe-like-fallback" hidden data-i18n>Open recipe reactions</a>
+          </details>
+        </section>
         {% include day-lab-community.html %}
       </div>
 

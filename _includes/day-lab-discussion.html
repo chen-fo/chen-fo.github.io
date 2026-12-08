@@ -1,6 +1,7 @@
 {% assign discussions = site.day_lab_discussions %}
-<div id="recipe-discussion" hidden
+<div id="recipe-discussion"
          data-theme="{{ '/assets/css/day-lab-reactions.css' | absolute_url }}?v={{ site.time | date: '%s' }}"
+         data-like-theme="{{ '/assets/css/day-lab-likes.css' | absolute_url }}?v={{ site.time | date: '%s' }}"
          data-repo="{{ discussions.repo | escape }}"
          data-repo-id="{{ discussions.repo_id | escape }}"
          data-category="{{ discussions.category | escape }}"
