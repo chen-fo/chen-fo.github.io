@@ -1,0 +1,7 @@
+@import url("https://giscus.app/themes/light.css");
+
+/* Day Lab renders the comment list and its recipe attachments outside this frame. */
+.gsc-comments { display: none; }
+.gsc-main { padding: 0; }
+.gsc-reactions { margin: 0; }
+.gsc-main:has(.gsc-reactions-menu[open]) { padding-bottom: 9rem; }

@@ -6,10 +6,11 @@
   const thread = document.getElementById('recipe-thread');
   const link = document.getElementById('discussion-link');
   const help = document.getElementById('discussion-help');
+  const fallback = document.getElementById('discussion-fallback');
   const prompt = help.textContent;
   const heading = title.textContent;
   const findDiscussion = link.textContent;
-  const loadError = 'The embedded discussion could not load. You can look for this recipe’s thread on GitHub.';
+  const loadError = 'Reactions could not load. Open the discussion on GitHub to react.';
   const config = panel.dataset;
   const repository = 'https://github.com/' + config.repo;
   let projectId = null;
@@ -22,6 +23,8 @@
     const text = source => window.dayLabLocale?.text(source) ?? source;
     title.textContent = text(heading);
     help.textContent = text(helpMessage);
+    help.hidden = helpMessage === prompt;
+    fallback.hidden = helpMessage === prompt;
     link.textContent = text(linkLabel);
   }
 
@@ -62,7 +65,7 @@
     if (location.protocol === 'file:') {
       const sitePage = new URL(document.querySelector('link[rel="canonical"]').href);
       sitePage.searchParams.set('recipe', projectId);
-      helpMessage = 'Likes and comments are available on the website.';
+      helpMessage = 'Open this recipe on the website to react.';
       link.href = sitePage.href;
       linkLabel = 'Open this recipe on the website';
     }
@@ -82,7 +85,7 @@
       reactionsenabled: '1',
       emitmetadata: '1',
       inputposition: 'top',
-      theme: 'light',
+      theme: config.theme,
       lang: window.dayLabLocale?.language ?? 'en',
     };
     for (const [key, value] of Object.entries(attributes)) widget.setAttribute(key, value);
@@ -94,10 +97,18 @@
     const frame = thread.firstElementChild?.shadowRoot?.querySelector('iframe');
     if (!frame || event.source !== frame.contentWindow) return;
     const update = event.data?.giscus;
+    if (update?.signOut) {
+      document.dispatchEvent(new CustomEvent('day-lab:viewer', { detail: { login: '' } }));
+      return;
+    }
     if (typeof update?.error === 'string' && !update.error.includes('Discussion not found')) {
-      helpMessage = 'The embedded discussion is unavailable. You can look for this recipe’s thread on GitHub.';
+      helpMessage = 'Reactions are unavailable. Open the discussion on GitHub to react.';
       renderLabels();
       return;
+    }
+    if (update?.viewer || update?.discussion) {
+      const login = typeof update.viewer?.login === 'string' ? update.viewer.login : '';
+      document.dispatchEvent(new CustomEvent('day-lab:viewer', { detail: { login } }));
     }
     const discussion = update?.discussion;
     if (!discussion || typeof discussion.url !== 'string') return;

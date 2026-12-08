@@ -1,0 +1,348 @@
+(() => {
+  'use strict';
+
+  const byId = id => document.getElementById(id);
+  const panel = byId('day-lab-community');
+  const catalog = JSON.parse(byId('lab-catalog').textContent);
+  const locale = window.dayLabLocale;
+  const repository = 'https://github.com/' + panel.dataset.repo;
+  const repoPath = new URL(repository).pathname;
+  const list = byId('community-comments');
+  const dialog = byId('community-recipe');
+  let projectId = null;
+  let threads = Object.create(null);
+  let loaded = false;
+  let failed = false;
+  let pending;
+  let lastRequest = 0;
+  let openedComment = null;
+  let manage = new URL(location.href).searchParams.get('manage') === '1';
+  let viewer = null;
+  let editing = null;
+  let editingLanguage = null;
+  const owner = panel.dataset.repo.split('/')[0];
+  const isManaging = () => manage || viewer === owner;
+
+  const label = (english, chinese) => locale.language === 'zh-CN' ? chinese : english;
+
+  function element(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value != null) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function currentThread() {
+    return projectId && Object.hasOwn(threads, projectId) ? threads[projectId] : null;
+  }
+
+  function discussionURL(value) {
+    if (typeof value !== 'string') return null;
+    try {
+      const url = new URL(value);
+      const segments = url.pathname.split('/');
+      const section = segments.slice(0, -1).join('/');
+      if (url.origin === 'https://github.com' && !url.username && !url.password &&
+          (section === repoPath + '/discussions' || section === repoPath + '/issues') &&
+          /^\d+$/.test(segments.at(-1))) return url.href;
+    } catch { /* A removed discussion can have no URL. */ }
+    return null;
+  }
+
+  function reviewSearch() {
+    const url = new URL(repository + '/issues');
+    url.searchParams.set('q', 'is:issue is:open in:title "Day Lab review [' + projectId + ']"');
+    return url.href;
+  }
+
+  function openRecipe(comment) {
+    openedComment = comment;
+    const name = comment.recipe.name;
+    const names = new Set(catalog.flatMap(item => [item.name, item.zh?.name].filter(Boolean)).map(nameKey));
+    let suggested = name;
+    if (names.has(nameKey(suggested))) {
+      const match = name.match(/^(.*?) \(([2-9]|[1-9]\d+)\)$/);
+      const stem = match ? match[1] : name;
+      let suffix = 2;
+      do {
+        const tail = ' (' + suffix++ + ')';
+        suggested = [...stem].slice(0, 100 - tail.length).join('').trimEnd() + tail;
+      } while (names.has(nameKey(suggested)));
+    }
+    byId('community-adopt-name').value = suggested;
+    byId('community-adoption-link').replaceChildren();
+    renderDialog();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  function nameKey(value) {
+    return value.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase();
+  }
+
+  function renderDialog() {
+    if (!openedComment) return;
+    const recipe = openedComment.recipe;
+    byId('community-recipe-name').textContent = recipe.emoji + ' ' + recipe.name;
+    byId('community-close').textContent = label('Close', '关闭');
+    const content = byId('community-recipe-details');
+    content.replaceChildren(element('span', locale.category(recipe.kind), 'pill'), element('h3', locale.text('Materials and amounts')));
+    for (const [material, amount] of recipe.ingredients) {
+      const row = element('div', null, 'ingredient');
+      row.append(element('span', material), element('b', amount || locale.text('as needed')));
+      content.append(row);
+    }
+    content.append(element('h3', locale.text('Method')), element('p', recipe.steps));
+    if (recipe.tip) content.append(element('h3', locale.text('Notes')), element('p', recipe.tip));
+    const collected = catalog.find(project => project.source?.commentId === openedComment.id);
+    const adopt = byId('community-adopt');
+    adopt.hidden = !isManaging() || Boolean(collected);
+    adopt.querySelector('label').textContent = label('Name in the main list', '主列表中的名称');
+    adopt.querySelector('button').textContent = label('Collect this recipe', '收录到主列表');
+    if (collected) {
+      const url = new URL(document.querySelector('link[rel="canonical"]').href);
+      url.searchParams.set('recipe', collected.id);
+      const link = element('a', label('View in the main list', '在主列表中查看'), 'community-source');
+      link.href = url.href;
+      content.append(link);
+    }
+  }
+
+  function renderComment(comment) {
+    const item = element('li');
+    const meta = element('div', null, 'comment-meta');
+    meta.append(element('strong', comment.author || label('Deleted account', '已注销账号')));
+    const date = new Date(comment.createdAt);
+    if (Number.isFinite(date.getTime())) {
+      const time = element('time', date.toLocaleDateString(locale.language, {year: 'numeric', month: 'short', day: 'numeric'}));
+      time.dateTime = date.toISOString();
+      const source = discussionURL(comment.url);
+      if (source) {
+        const link = element('a');
+        link.href = source;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.append(time);
+        meta.append(link);
+      } else meta.append(time);
+    }
+    item.append(meta);
+    if (comment.body) item.append(element('p', comment.body, 'comment-body'));
+    if (comment.recipe) {
+      const attachment = element('button', null, 'comment-attachment');
+      attachment.dataset.commentId = comment.id;
+      attachment.type = 'button';
+      attachment.setAttribute('aria-haspopup', 'dialog');
+      attachment.setAttribute('aria-controls', dialog.id);
+      const icon = element('span', comment.recipe.emoji);
+      icon.setAttribute('aria-hidden', 'true');
+      attachment.append(icon, element('span', comment.recipe.name));
+      attachment.addEventListener('click', () => openRecipe(comment));
+      item.append(attachment);
+    }
+    return item;
+  }
+
+  function render() {
+    panel.hidden = !projectId;
+    if (!projectId) return;
+    const thread = currentThread();
+    const link = byId('community-source');
+    link.href = reviewSearch();
+    link.textContent = label('View reviews on GitHub', '在 GitHub 上查看评价');
+    byId('community-title').textContent = locale.text('Likes and comments');
+    const manageLink = byId('community-manage');
+    const manageURL = new URL(location.href);
+    manageURL.searchParams.delete('manage');
+    manageLink.href = manageURL.href;
+    manageLink.hidden = !manage;
+    manageLink.textContent = label('Exit owner view', '退出站主视图');
+    byId('community-refresh').textContent = label('Refresh comments', '刷新留言');
+    byId('catalog-tools').hidden = !isManaging();
+    byId('catalog-add').textContent = label('Add to main list', '新增主配方');
+    byId('catalog-edit').textContent = label('Edit this recipe', '编辑本配方');
+    const comments = thread?.comments || [];
+    list.replaceChildren(...comments.map(renderComment));
+    let status = '';
+    if (!loaded && !failed) status = label('Loading comments…', '正在载入留言…');
+    else if (failed) status = label('Could not refresh comments. You can also read them on GitHub.', '暂时无法更新留言，你也可以前往 GitHub 查看。');
+    else if (!comments.length) status = label('No comments yet.', '还没有留言。');
+    byId('community-status').textContent = status;
+    if (dialog.open) renderDialog();
+  }
+
+  async function readThreads(url, headers = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    try {
+      const response = await fetch(url, {headers, cache: 'no-cache', credentials: 'omit', signal: controller.signal});
+      if (!response.ok) throw new Error('Community feed is unavailable');
+      const data = await response.json();
+      if (data.version !== 1 || !data.threads || typeof data.threads !== 'object') throw new Error('Unexpected community feed');
+      return data.threads;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function refresh(bypassCache = false) {
+    if (pending) return pending;
+    lastRequest = Date.now();
+    byId('community-refresh').disabled = true;
+    pending = (async () => {
+      try {
+        const url = new URL(panel.dataset.feed);
+        if (bypassCache) url.searchParams.set('refresh', String(lastRequest));
+        try {
+          threads = await readThreads(url);
+        } catch {
+          const api = 'https://api.github.com/repos/' + panel.dataset.repo +
+            '/contents/assets/data/day-lab-community.json?ref=day-lab-community';
+          threads = await readThreads(api, {Accept: 'application/vnd.github.raw+json'});
+        }
+        loaded = true;
+        failed = false;
+      } catch {
+        failed = true;
+      } finally {
+        pending = null;
+        byId('community-refresh').disabled = false;
+        render();
+      }
+    })();
+    return pending;
+  }
+
+  function openCatalogEditor(record) {
+    if (!isManaging()) return;
+    editing = record;
+    editingLanguage = locale.language;
+    const form = byId('catalog-form');
+    form.reset();
+    for (const input of form.querySelectorAll('input, textarea')) input.setCustomValidity('');
+    const project = record && locale.project(record);
+    const categories = [...new Set([...catalog.map(item => item.kind), 'Cooking', 'Home DIY', 'Gardening'])];
+    byId('catalog-categories').replaceChildren(...categories.map(kind => {
+      const option = element('option');
+      option.value = locale.category(kind);
+      option.dataset.kind = kind;
+      return option;
+    }));
+    byId('catalog-editor-title').textContent = record ? label('Edit this recipe', '编辑本配方') : label('Add to main list', '新增主配方');
+    byId('catalog-editor').querySelector('.catalog-owner-note').textContent = label(
+      'Confirm with the ' + owner + ' account on GitHub to publish these changes.',
+      '使用 ' + owner + ' 账号在 GitHub 上确认，即可发布更改。'
+    );
+    const labels = {
+      name: label('Name', '名称'), emoji: locale.text('Emoji'), category: locale.text('Category'),
+      ingredients: locale.text('Materials and amounts'), method: locale.text('Method'), notes: locale.text('Notes')
+    };
+    for (const [id, text] of Object.entries(labels)) {
+      form.querySelector('label[for="catalog-' + id + '"]').textContent = text;
+    }
+    byId('catalog-material-hint').textContent = locale.text('Enter one item per line. Separate the material and amount with a colon.');
+    byId('catalog-name').value = project?.name || '';
+    byId('catalog-emoji').value = project?.emoji || '🧪';
+    byId('catalog-category').value = project ? locale.category(project.kind) : '';
+    byId('catalog-ingredients').value = project?.ingredients.map(row => row.join(': ')).join('\n') || '';
+    byId('catalog-method').value = project?.steps || '';
+    byId('catalog-notes').value = project?.tip || '';
+    byId('catalog-submit').textContent = label('Continue on GitHub', '前往 GitHub 确认');
+    byId('catalog-cancel').textContent = locale.text('Cancel');
+    byId('catalog-handoff-link').replaceChildren();
+    byId('catalog-editor').showModal();
+    byId('catalog-name').focus();
+  }
+
+  function fieldError(field, message) {
+    field.setCustomValidity(message);
+    field.reportValidity();
+  }
+
+  function confirmOwnerAction(command, name, result) {
+    const summary = {
+      add: label('Add a recipe to the Day Lab main list.', '新增一份主配方。'),
+      edit: label('Update this recipe in the Day Lab main list.', '更新主列表中的这份配方。'),
+      adopt: label('Collect this comment attachment in the Day Lab main list.', '将这份评论附件收录到主列表。')
+    };
+    // Indented Markdown keeps a submitted name (including @mentions) literal in GitHub.
+    const displayName = name.replace(/[\r\n\t]+/g, ' ');
+    const body = summary[command.type] + '\n\n    ' + displayName + '\n\n' + window.dayLabHandoff.marker(command);
+    window.dayLabHandoff.issue('Day Lab catalog', body, result);
+  }
+
+  byId('catalog-form').addEventListener('input', event => event.target.setCustomValidity(''));
+  byId('catalog-form').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!isManaging()) return;
+    const ingredientsInput = byId('catalog-ingredients');
+    const ingredients = ingredientsInput.value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+      const split = line.search(/[:：]/u);
+      return split < 0 ? [line, ''] : [line.slice(0, split).trim(), line.slice(split + 1).trim()];
+    });
+    if (!ingredients.length || ingredients.length > 40 || ingredients.some(([material, amount]) =>
+      !material || [...material].length > 100 || [...amount].length > 100)) {
+      return fieldError(ingredientsInput, label('Enter 1–40 materials. Each material and amount can use up to 100 characters.', '请填入 1 至 40 种材料，名称和用量各限 100 个字符。'));
+    }
+    for (const id of ['catalog-name', 'catalog-emoji', 'catalog-category', 'catalog-method']) {
+      const field = byId(id);
+      if (!field.value.trim()) return fieldError(field, label('Enter a value.', '请填写此项。'));
+    }
+    const kind = byId('catalog-category').value.trim();
+    const selectedOption = [...byId('catalog-categories').options].find(option => option.value === kind);
+    const recipe = {
+      name: byId('catalog-name').value.trim(), emoji: byId('catalog-emoji').value.trim(),
+      kind: selectedOption?.dataset.kind || kind, ingredients,
+      steps: byId('catalog-method').value.trim(), tip: byId('catalog-notes').value.trim()
+    };
+    const command = editing ? {type: 'edit', projectId: editing.id, recipe, lang: editingLanguage} : {type: 'add', recipe, lang: editingLanguage};
+    confirmOwnerAction(command, recipe.name, byId('catalog-handoff-link'));
+  });
+  byId('community-adopt-name').addEventListener('input', event => event.target.setCustomValidity(''));
+  byId('community-adopt').addEventListener('submit', event => {
+    event.preventDefault();
+    if (!isManaging() || !openedComment) return;
+    const nameField = byId('community-adopt-name');
+    const name = nameField.value.trim();
+    if (!name) return fieldError(nameField, label('Enter a name.', '请输入配方名称。'));
+    const command = {type: 'adopt', commentId: openedComment.id, revision: openedComment.revision || openedComment.updatedAt, name};
+    confirmOwnerAction(command, name, byId('community-adoption-link'));
+  });
+  byId('catalog-add').addEventListener('click', () => openCatalogEditor(null));
+  byId('community-refresh').addEventListener('click', () => refresh(true));
+  byId('catalog-edit').addEventListener('click', () => {
+    const record = catalog.find(item => item.id === projectId);
+    if (record) openCatalogEditor(record);
+  });
+  byId('catalog-cancel').addEventListener('click', () => byId('catalog-editor').close());
+  byId('community-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    const trigger = [...list.querySelectorAll('.comment-attachment')].find(el => el.dataset.commentId === openedComment?.id);
+    if (trigger) trigger.focus({preventScroll: true});
+    openedComment = null;
+  });
+  byId('community-manage').addEventListener('click', event => {
+    if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    manage = false;
+    history.replaceState(history.state, '', byId('community-manage').href);
+    render();
+  });
+  document.addEventListener('day-lab:viewer', event => {
+    const login = event.detail?.login || null;
+    if (login === viewer) return;
+    viewer = login;
+    render();
+  });
+  document.addEventListener('day-lab:select', event => {
+    const next = event.detail.projectId;
+    if (next === projectId) return;
+    if (dialog.open) dialog.close();
+    projectId = next;
+    render();
+    if (projectId && !loaded && !pending) refresh();
+  });
+  document.addEventListener('day-lab:language', render);
+  document.addEventListener('visibilitychange', () => {
+    if (projectId && !document.hidden && Date.now() - lastRequest >= 15000) refresh(true);
+  });
+})();

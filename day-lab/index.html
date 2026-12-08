@@ -9,6 +9,7 @@
     <title>day lab | Fanke Chen</title>
     <link rel="canonical" href="https://chen-fo.github.io/day-lab/">
     <link rel="stylesheet" href="/assets/css/day-lab.css">
+    <link rel="stylesheet" href="/assets/css/day-lab-community.css">
     <script src="/assets/js/day-lab-locale.js" defer></script>
     <noscript><style>.requires-js { display: none !important; }</style></noscript>
   </head>
@@ -36,9 +37,8 @@
               <button type="button" lang="zh-CN" data-day-lab-language="zh-CN" aria-pressed="false">中文</button>
             </div>
           </div>
-          <p class="muted" data-i18n>A notebook for recipes and everyday DIY. Pick a project, try a different amount or method, and record how it turns out.</p>
+          <p class="muted" data-i18n>A notebook for recipes and everyday DIY. Choose a project, then share how it turned out or attach your own variation in a comment.</p>
         </div>
-        <button class="btn primary requires-js" id="newRecipe" type="button" data-i18n>+ Add project</button>
       </div>
 
       <div class="requires-js">
@@ -47,13 +47,136 @@
         <div id="tiles" class="tiles" role="group" aria-label="Projects" data-i18n-aria-label></div>
         <section id="detail" class="card" tabindex="-1" aria-label="Project details" data-i18n-aria-label></section>
         
-<section class="card" id="recipe-discussion" aria-labelledby="discussion-title" hidden data-repo="chen-fo/chen-fo.github.io" data-repo-id="R_kgDOUGub1g" data-category="Announcements" data-category-id="DIC_kwDOUGub1s4DM8m1">
-  <h2 id="discussion-title">Likes and comments</h2>
-  <p class="muted" id="discussion-help">Sign in with GitHub to give this recipe a 👍 or leave a comment.</p>
+<section id="day-lab-community" class="card" aria-labelledby="community-title" hidden data-repo="chen-fo/chen-fo.github.io" data-feed="https://raw.githubusercontent.com/chen-fo/chen-fo.github.io/day-lab-community/assets/data/day-lab-community.json">
+  <h2 id="community-title">Likes and comments</h2>
+  
+<section class="day-lab-reactions" id="recipe-discussion" aria-labelledby="discussion-title" hidden data-theme="https://chen-fo.github.io/assets/css/day-lab-reactions.css" data-repo="chen-fo/chen-fo.github.io" data-repo-id="R_kgDOUGub1g" data-category="Announcements" data-category-id="DIC_kwDOUGub1s4DM8m1">
+  <h3 id="discussion-title">Reactions</h3>
+  <p class="muted" id="discussion-help">Give this recipe a reaction on GitHub.</p>
   <div id="recipe-thread"></div>
-  <p><a id="discussion-link" href="https://github.com/chen-fo/chen-fo.github.io/discussions" rel="external nofollow noopener" target="_blank">Find this discussion on GitHub</a></p>
+  <p id="discussion-fallback" hidden><a id="discussion-link" href="https://github.com/chen-fo/chen-fo.github.io/discussions" rel="external nofollow noopener" target="_blank">Find this discussion on GitHub</a></p>
 </section>
 <script src="/assets/js/day-lab-discussion.js" defer></script>
+
+  <details id="day-lab-compose" class="comment-composer" data-issues-url="https://github.com/chen-fo/chen-fo.github.io/issues/new">
+  <summary data-comment-zh="写评论">Write a comment</summary>
+  <form id="day-lab-comment-form">
+    <div class="field">
+      <label for="comment-review" data-comment-zh="你的评价">Your review</label>
+      <textarea id="comment-review" rows="3" maxlength="8000" required></textarea>
+    </div>
+    <div class="field">
+      <label class="comment-toggle">
+        <input id="comment-attach" class="comment-attach" type="checkbox" aria-controls="comment-attachment">
+        <span data-comment-zh="附上我的配方">Attach my recipe</span>
+      </label>
+    </div>
+    <fieldset id="comment-attachment" disabled hidden>
+      <legend data-comment-zh="配方附件">Recipe attachment</legend>
+      <div class="field">
+        <label for="comment-template" data-comment-zh="选择模板">Recipe template</label>
+        <select id="comment-template"></select>
+      </div>
+      <div class="formgrid">
+        <div class="field">
+          <label for="comment-name" data-comment-zh="配方名称">Recipe name</label>
+          <input id="comment-name" required maxlength="100">
+        </div>
+        <div class="field">
+          <label for="comment-emoji" data-i18n>Emoji</label>
+          <input id="comment-emoji" maxlength="24" value="🧪">
+        </div>
+      </div>
+      <div class="field">
+        <label for="comment-category" data-i18n>Category</label>
+        <select id="comment-category" required></select>
+      </div>
+      <div class="field">
+        <label for="comment-materials" data-i18n>Materials and amounts</label>
+        <span class="hint" id="comment-material-hint" data-i18n>Enter one item per line. Separate the material and amount with a colon.</span>
+        <textarea id="comment-materials" rows="4" required aria-describedby="comment-material-hint"></textarea>
+      </div>
+      <div class="field">
+        <label for="comment-steps" data-i18n>Method</label>
+        <textarea id="comment-steps" rows="3" maxlength="2500" required></textarea>
+      </div>
+      <div class="field">
+        <label for="comment-notes" data-i18n>Notes</label>
+        <textarea id="comment-notes" rows="2" maxlength="1200"></textarea>
+      </div>
+    </fieldset>
+    <p class="hint" data-comment-zh="下一步会打开 GitHub。保留预填的标题和附件内容，在那里确认发表后，评论就会公开。">Confirm on GitHub to publish your comment. Keep the prefilled title and attachment in the issue.</p>
+    <div class="buttons form-actions">
+      <button type="submit" class="btn primary" data-comment-zh="在 GitHub 确认发表">Continue to GitHub</button>
+    </div>
+    <div class="hint" id="comment-status" role="status"></div>
+  </form>
+</details>
+<script src="/assets/js/day-lab-composer.js" defer></script>
+
+  <p id="community-status" class="muted" role="status"></p>
+  <ol id="community-comments" class="comment-list" aria-labelledby="community-title"></ol>
+  <div class="community-links">
+    <button id="community-refresh" class="community-source" type="button">Refresh comments</button>
+    <a id="community-source" class="community-source" target="_blank" rel="noopener"></a>
+    <a id="community-manage" class="community-source"></a>
+  </div>
+  <div id="catalog-tools" class="buttons" hidden>
+    <button class="btn" id="catalog-add" type="button">Add to main list</button>
+    <button class="btn" id="catalog-edit" type="button">Edit this recipe</button>
+  </div>
+</section>
+
+<dialog id="community-recipe" aria-labelledby="community-recipe-name">
+  <div class="cardheader">
+    <h2 id="community-recipe-name"></h2>
+    <button type="button" class="btn" id="community-close" autofocus>Close</button>
+  </div>
+  <div id="community-recipe-details"></div>
+  <form id="community-adopt" hidden>
+    <div class="field">
+<label for="community-adopt-name">Name in the main list</label>
+      <input id="community-adopt-name" required maxlength="100">
+</div>
+    <button class="btn primary" type="submit">Add to main list</button>
+    <div id="community-adoption-link" class="handoff-result" aria-live="polite"></div>
+  </form>
+</dialog>
+<dialog id="catalog-editor" aria-labelledby="catalog-editor-title">
+  <h2 id="catalog-editor-title"></h2>
+  <p class="muted catalog-owner-note"></p>
+  <form id="catalog-form">
+    <div class="formgrid">
+      <div class="field">
+<label for="catalog-name">Name</label><input id="catalog-name" maxlength="100" required>
+</div>
+      <div class="field">
+<label for="catalog-emoji">Emoji</label><input id="catalog-emoji" maxlength="24" required>
+</div>
+    </div>
+    <div class="field">
+<label for="catalog-category">Category</label>
+      <input id="catalog-category" list="catalog-categories" maxlength="60" required><datalist id="catalog-categories"></datalist>
+    </div>
+    <div class="field">
+<label for="catalog-ingredients">Materials and amounts</label>
+      <span id="catalog-material-hint" class="hint"></span>
+      <textarea id="catalog-ingredients" rows="4" aria-describedby="catalog-material-hint" required></textarea>
+    </div>
+    <div class="field">
+<label for="catalog-method">Method</label><textarea id="catalog-method" rows="4" maxlength="2500" required></textarea>
+</div>
+    <div class="field">
+<label for="catalog-notes">Notes</label><textarea id="catalog-notes" rows="2" maxlength="1200"></textarea>
+</div>
+    <div class="buttons form-actions">
+      <button class="btn primary" type="submit" id="catalog-submit"></button>
+      <button class="btn" type="button" id="catalog-cancel">Close</button>
+    </div>
+    <div id="catalog-handoff-link" class="handoff-result" aria-live="polite"></div>
+  </form>
+</dialog>
+<script src="/assets/js/day-lab-community.js" defer></script>
 
       </div>
 
@@ -63,7 +186,7 @@
           <details class="card" lang="en" open>
             
               <summary>English recipes</summary>
-              <p class="muted">Enable JavaScript to search projects and record trials.</p>
+              <p class="muted">Enable JavaScript to search recipes and join the discussion.</p>
             
             
               
@@ -285,7 +408,7 @@
           <details class="card" lang="zh-CN">
             
               <summary>中文配方</summary>
-              <p class="muted">启用 JavaScript 即可搜索项目、记录试验。</p>
+              <p class="muted">启用 JavaScript 即可搜索配方、参与讨论。</p>
             
             
               
@@ -507,54 +630,6 @@
       </noscript>
 
     </main>
-
-    <dialog id="editor" aria-labelledby="editorTitle">
-      <h2 id="editorTitle">Add project</h2>
-      <p class="muted" data-i18n>Projects and trials you save here stay in this browser.</p>
-      <form id="recipeForm">
-        <div class="formgrid">
-          <div class="field">
-            <label for="recipeName" data-i18n>Project name</label>
-            <input id="recipeName" required maxlength="100" autocomplete="off">
-          </div>
-          <div class="field">
-            <label for="recipeEmoji" data-i18n>Emoji</label>
-            <input id="recipeEmoji" maxlength="24" placeholder="🧪">
-          </div>
-        </div>
-        <div class="field">
-          <label for="recipeKind" data-i18n>Category</label>
-          <input id="recipeKind" list="kindOptions" maxlength="60" required placeholder="Choose or enter a category" data-i18n-placeholder>
-          <datalist id="kindOptions">
-            <option value="Coffee"></option>
-            <option value="Tea"></option>
-            <option value="Matcha"></option>
-            <option value="Cocoa"></option>
-            <option value="Blends"></option>
-            <option value="Cooking"></option>
-            <option value="Home DIY"></option>
-            <option value="Gardening"></option>
-          </datalist>
-        </div>
-        <div class="field">
-          <label for="recipeIngredients" data-i18n>Materials and amounts</label>
-          <span id="amountHint" class="hint" data-i18n>Enter one item per line. Separate the material and amount with a colon.</span>
-          <textarea id="recipeIngredients" rows="4" required aria-describedby="amountHint" placeholder="Milk: 150 ml" data-i18n-placeholder></textarea>
-        </div>
-        <div class="field">
-          <label for="recipeSteps" data-i18n>Method</label>
-          <textarea id="recipeSteps" rows="3" required></textarea>
-        </div>
-        <div class="field">
-          <label for="recipeTip" id="tipLabel">Notes</label>
-          <textarea id="recipeTip" rows="2"></textarea>
-        </div>
-        <div class="buttons form-actions">
-          <button class="btn primary" type="submit">Save project</button>
-          <button class="btn" type="button" id="close" data-i18n>Cancel</button>
-        </div>
-      </form>
-    </dialog>
 
     <div id="notice" role="status"></div>
     <script id="lab-catalog" type="application/json">[{"id":"base-0","name":"Black Coffee","emoji":"☕","kind":"Coffee","ingredients":[["UCC 117 instant coffee","2 g"],["Hot water","200 ml"],["Sugar cubes","0–1 cube"]],"steps":"Put the instant coffee in a mug, add the hot water and stir until dissolved. Add a sugar cube if you like it sweeter.","tip":"Rich and slightly bitter. A good morning cup.","zh":{"name":"美式黑咖啡","ingredients":[["UCC 117速溶咖啡","2g"],["热水","200ml"],["方糖","0～1块"]],"steps":"咖啡粉放入杯中，加热水搅匀。想喝甜一点再加方糖。","tip":"浓郁、微苦，适合上午。"}},{"id":"base-1","name":"Latte","emoji":"🥛","kind":"Coffee","ingredients":[["UCC 117 instant coffee","2 g"],["Hot water","40 ml"],["Skim milk","180 ml"],["Sugar cubes","0–1 cube"]],"steps":"Dissolve the coffee in the hot water. Pour in the milk and stir.","tip":"Milder than black coffee. Room-temperature milk makes a lukewarm latte.","zh":{"name":"牛奶拿铁","ingredients":[["UCC 117速溶咖啡","2g"],["热水","40ml"],["脱脂牛奶","180ml"],["方糖","0～1块"]],"steps":"先用热水化开咖啡粉，再倒入牛奶搅匀。","tip":"比黑咖啡柔和；常温牛奶加入后成品偏温。"}},{"id":"base-2","name":"Mocha","emoji":"🍫","kind":"Coffee","ingredients":[["UCC instant coffee","1.5 g"],["Unsweetened cocoa powder","5 g"],["Hot water","45 ml"],["Skim milk","180 ml"],["Sugar cubes","0–1 cube"]],"steps":"Stir the coffee and cocoa into a smooth paste with a little hot water. Stir in the rest of the water, then the milk and sugar to taste.","tip":"The cocoa adds a chocolate note to the coffee.","zh":{"name":"摩卡","ingredients":[["UCC速溶咖啡","1.5g"],["纯可可粉","5g"],["热水","45ml"],["脱脂牛奶","180ml"],["方糖","0～1块"]],"steps":"先将咖啡和可可粉用少量热水调成顺滑糊状，再加入牛奶和方糖。","tip":"咖啡与巧克力香结合。"}},{"id":"base-3","name":"Earl Grey Tea","emoji":"🫖","kind":"Tea","ingredients":[["Twinings Earl Grey tea","1 bag"],["Hot water","220 ml"],["Sugar cubes","0–1 cube"]],"steps":"Steep the tea bag in hot water for 3–5 minutes. Remove the bag and sweeten to taste.","tip":"A pronounced bergamot aroma.","zh":{"name":"伯爵红茶","ingredients":[["川宁伯爵红茶","1包"],["热水","220ml"],["方糖","0～1块"]],"steps":"热水泡茶约3～5分钟，取出茶包后按喜好加糖。","tip":"佛手柑香明显。"}},{"id":"base-4","name":"Earl Grey Milk Tea","emoji":"🧋","kind":"Tea","ingredients":[["Twinings Earl Grey tea","1 bag"],["Hot water","100 ml"],["Skim milk","140 ml"],["Sugar cubes","0–1 cube"]],"steps":"Steep the tea bag for about 5 minutes for a strong brew. Remove the bag and add the milk.","tip":"A light, English-style milk tea.","zh":{"name":"伯爵鲜奶茶","ingredients":[["川宁伯爵红茶","1包"],["热水","100ml"],["脱脂牛奶","140ml"],["方糖","0～1块"]],"steps":"用热水泡出较浓红茶，约5分钟后取出茶包，再加入牛奶。","tip":"清爽型英式奶茶。"}},{"id":"base-5","name":"Plain Matcha","emoji":"🍵","kind":"Matcha","ingredients":[["Guicha Lüchu matcha powder","2 g"],["Water at 70–80 °C","180 ml"],["Sugar cubes","Optional"]],"steps":"Stir the matcha into 30 ml of the warm water to make a smooth paste. Stir in the remaining water.","tip":"A pronounced green tea flavor with a hint of bitterness.","zh":{"name":"纯抹茶","ingredients":[["贵茶绿初抹茶粉","2g"],["70～80℃温水","180ml"],["方糖","可不加"]],"steps":"先用30ml温水将抹茶搅成茶浆，再补入其余温水。","tip":"茶香更直接，略带苦涩。"}},{"id":"base-6","name":"Matcha Latte","emoji":"🌿","kind":"Matcha","ingredients":[["Guicha Lüchu matcha powder","2.5 g"],["Water at 70–80 °C","40 ml"],["Skim milk","190 ml"],["Sugar cubes","0–1 cube"]],"steps":"Stir the matcha into the warm water until smooth. Pour in the milk and sweeten to taste.","tip":"Try it unsweetened first.","zh":{"name":"抹茶拿铁","ingredients":[["贵茶绿初抹茶粉","2.5g"],["70～80℃温水","40ml"],["脱脂牛奶","190ml"],["方糖","0～1块"]],"steps":"用温水将抹茶调匀，再倒入牛奶，按喜好加糖。","tip":"建议先试不加糖版本。"}},{"id":"base-7","name":"Hot Cocoa","emoji":"🍫","kind":"Cocoa","ingredients":[["Zhanyi unsweetened cocoa powder","6 g"],["Hot water","40 ml"],["Skim milk","190 ml"],["Sugar cubes","1–2 cubes, to taste"]],"steps":"Mix the cocoa with a little hot water to form a paste. Stir in the remaining water and the milk.","tip":"Rich and chocolatey. A little cocoa may settle at the bottom.","zh":{"name":"热可可","ingredients":[["展艺纯可可粉","6g"],["热水","40ml"],["脱脂牛奶","190ml"],["方糖","1～2块，可调整"]],"steps":"先用少量热水将可可粉调成糊，再加入牛奶搅拌。","tip":"浓郁巧克力香，可可粉可能稍有沉淀。"}},{"id":"base-8","name":"Light Cocoa","emoji":"🤎","kind":"Cocoa","ingredients":[["Unsweetened cocoa powder","5 g"],["Hot water","210 ml"],["Sugar cubes","0–1 cube"]],"steps":"Mix the cocoa with 30 ml of the hot water until smooth. Stir in the remaining water.","tip":"Light and dairy-free.","zh":{"name":"清爽可可水","ingredients":[["纯可可粉","5g"],["热水","210ml"],["方糖","0～1块"]],"steps":"先用30ml热水调匀可可粉，再加入剩余热水搅拌。","tip":"不加奶的清淡版本。"}},{"id":"base-9","name":"Matcha Cocoa","emoji":"🍵","kind":"Blends","ingredients":[["Matcha powder","1 g"],["Unsweetened cocoa powder","4 g"],["Warm water","45 ml"],["Skim milk","180 ml"],["Sugar cubes","0–1 cube"]],"steps":"Mix the matcha and cocoa separately, using a little warm water for each. Combine the two mixtures and add the milk.","tip":"A blend of green tea and chocolate flavors.","zh":{"name":"抹茶可可","ingredients":[["抹茶粉","1g"],["纯可可粉","4g"],["温热水","45ml"],["脱脂牛奶","180ml"],["方糖","0～1块"]],"steps":"两种粉分别用少量温热水调匀，混合后加入牛奶。","tip":"茶香与巧克力香结合，属于尝鲜搭配。"}},{"id":"base-10","name":"Matcha Coffee Latte","emoji":"☕","kind":"Blends","ingredients":[["Matcha powder","1.5 g"],["Instant coffee","1 g"],["Warm water","50 ml"],["Skim milk","180 ml"]],"steps":"Prepare the matcha and coffee separately, using water at the temperature recommended for each. Combine and add the milk.","tip":"Both the matcha and the coffee contribute caffeine.","zh":{"name":"抹茶咖啡拿铁","ingredients":[["抹茶粉","1.5g"],["速溶咖啡","1g"],["温热水","50ml"],["脱脂牛奶","180ml"]],"steps":"抹茶与咖啡分别用适宜温度的水调开，再混合加入牛奶。","tip":"茶和咖啡的咖啡因会叠加。"}},{"id":"base-11","name":"Earl Grey Mocha Milk Tea","emoji":"🫖","kind":"Blends","ingredients":[["Earl Grey tea","1 bag"],["Unsweetened cocoa powder","4 g"],["Hot water","100 ml"],["Skim milk","140 ml"],["Sugar cubes","0–1 cube"]],"steps":"Brew a strong cup of Earl Grey and remove the tea bag. Mix the cocoa with a little of the hot tea until smooth, then stir in the rest of the tea and the milk.","tip":"Bergamot and cocoa aromas come through together.","zh":{"name":"伯爵摩卡奶茶","ingredients":[["伯爵茶包","1包"],["纯可可粉","4g"],["热水","100ml"],["脱脂牛奶","140ml"],["方糖","0～1块"]],"steps":"先泡浓茶，取出茶包；另用少量热茶调匀可可粉，加入剩余茶与牛奶。","tip":"带佛手柑和可可的复合香气。"}}]</script>
