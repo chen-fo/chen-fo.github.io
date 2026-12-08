@@ -10,6 +10,7 @@ import re
 import subprocess
 import time
 import unicodedata
+from collections import defaultdict, deque
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -27,6 +28,7 @@ RECIPE_BLOCK = re.compile(r'^<!-- day-lab:recipe-v1\r?\n((?:(?!<!--|--!?>).)*)\r
 PROJECT = r'([A-Za-z0-9][A-Za-z0-9_-]{0,100})'
 REVIEW_TITLE = re.compile(r'Day Lab review \[' + PROJECT + r'\]')
 THREAD_TITLE = re.compile(r'Day Lab recipe \[' + PROJECT + r'\]')
+REPLIES_TITLE = re.compile(r'Day Lab replies \[([A-Za-z0-9_+/=-]{1,128})\]')
 COMMUNITY_TITLE = 'Day Lab community'
 
 
@@ -114,7 +116,7 @@ def catalog_names(catalog, excluding=None):
             for translation in (record, record.get('zh', {})) if translation.get('name')}
 
 
-def public_comment(node):
+def public_comment(node, kinds):
     if node.get('isMinimized') or node.get('deletedAt'):
         return None
     body, payload = unpack_review(node['body'])
@@ -123,8 +125,10 @@ def public_comment(node):
     item.update(author=author.get('login', 'ghost'), body=body)
     if payload.get('type') == 'attachment':
         try:
-            item['recipe'] = clean_recipe(payload.get('recipe'))
-            item['lang'] = 'zh-CN' if payload.get('lang') == 'zh-CN' else 'en'
+            recipe = clean_recipe(payload.get('recipe'))
+            if recipe['kind'] in kinds:
+                item['recipe'] = recipe
+                item['lang'] = 'zh-CN' if payload.get('lang') == 'zh-CN' else 'en'
         except ValueError:
             pass
     return item if body or 'recipe' in item else None
@@ -174,24 +178,26 @@ def project(snapshot, catalog, applied):
     known = {p['id'] for p in catalog}
     kinds = PUBLIC_KINDS | {p['kind'] for p in catalog}
     threads = {}
-    community = {'number': None, 'url': None, 'likes': 0, 'comments': []}
-    comments = {}
+    community = {'number': None, 'url': None, 'likes': 0, 'comments': [], 'replyCounts': {}}
+    by_parent = defaultdict(list)
+    reply_counts = {}
     commands = []
 
     def thread(project_id):
         return threads.setdefault(project_id, {'number': None, 'url': None, 'likes': 0, 'comments': []})
 
-    def add_comments(entries, project_id):
+    def add_comments(entries, project_id=None, parent_id=None):
         for node in entries:
-            if node['id'] in comments:
-                continue
-            comment = public_comment(node)
-            if comment:
-                if project_id is not None:
-                    comment['projectId'] = project_id
-                comments[node['id']] = comment
+            by_parent[node.get('parentId', parent_id)].append((node, project_id))
 
     for d in sorted(discussions, key=lambda item: item['number']):
+        target = REPLIES_TITLE.fullmatch(d['title'])
+        if target:
+            parent_id = target[1]
+            if parent_id not in reply_counts:
+                add_comments(d['entries'], parent_id=parent_id)
+                reply_counts[parent_id] = d.get('entryCount', len(d['entries']))
+            continue
         project_id = None
         if d['title'] == COMMUNITY_TITLE:
             dest = community
@@ -217,26 +223,46 @@ def project(snapshot, catalog, applied):
                 commands.append(issue)
             continue
         match = REVIEW_TITLE.fullmatch(issue['title'])
-        if not match or match[1] not in known:
+        if not match or match[1] not in known or issue.get('isMinimized') or issue.get('deletedAt'):
             continue
-        add_comments([issue, *issue['entries']], match[1])
+        add_comments([issue], match[1])
+        # Older review issues could be opened with an empty body. Their public
+        # comments still have a place in the shared feed when there is no root.
+        parent_id = issue['id'] if public_comment(issue, kinds) else None
+        add_comments(issue['entries'], match[1], parent_id)
+
+    # Walk outward from public roots. A removed, moderated or unknown target
+    # cannot expose its reply subtree, even when it lives in another discussion.
+    comments = {}
+    parents = deque([None])
+    while parents:
+        parent_id = parents.popleft()
+        for node, project_id in by_parent.pop(parent_id, []):
+            if node['id'] in comments:
+                continue
+            comment = public_comment(node, kinds)
+            if comment is None:
+                continue
+            if parent_id is not None:
+                comment['parentId'] = parent_id
+            if project_id is not None:
+                comment['projectId'] = project_id
+            comments[node['id']] = comment
+            parents.append(node['id'])
+    community['replyCounts'] = {key: count for key, count in reply_counts.items() if key in comments}
 
     attachments = {}
     occupied = set()
     for comment in sorted(comments.values(), key=lambda c: (c['createdAt'], c['id'])):
         recipe = comment.get('recipe')
         if recipe:
-            if recipe['kind'] in kinds:
-                recipe['name'] = unique_name(recipe['name'], occupied)
-                comment['revision'] = hashlib.sha256(json_bytes([comment['updatedAt'], comment['lang'], recipe])).hexdigest()
-                attachments[comment['id']] = comment
-            else:
-                del comment['recipe'], comment['lang']
-        if comment['body'] or 'recipe' in comment:
-            community['comments'].append(comment)
-            # Keep pre-migration pages usable while the public HTML and feed update independently.
-            if 'projectId' in comment:
-                thread(comment['projectId'])['comments'].append(comment)
+            recipe['name'] = unique_name(recipe['name'], occupied)
+            comment['revision'] = hashlib.sha256(json_bytes([comment['updatedAt'], comment['lang'], recipe])).hexdigest()
+            attachments[comment['id']] = comment
+        community['comments'].append(comment)
+        # Keep pre-migration pages usable while the public HTML and feed update independently.
+        if 'projectId' in comment:
+            thread(comment['projectId'])['comments'].append(comment)
 
     for issue in sorted(commands, key=lambda i: (i['number'], i['id'])):
         _, command = unpack_body(issue['body'])
@@ -328,16 +354,21 @@ def read_snapshot(repo, catalog):
     for discussion in paginate(lambda cursor: query(discussion_query, id=repo_id, category=CATEGORY,
                                                     cursor=cursor)['node']['discussions']):
         match = THREAD_TITLE.fullmatch(discussion['title'])
-        if discussion['title'] != COMMUNITY_TITLE and (not match or match[1] not in known):
+        if not (discussion['title'] == COMMUNITY_TITLE or (match and match[1] in known)
+                or REPLIES_TITLE.fullmatch(discussion['title'])):
             continue
         entries = []
+        count = discussion['comments']['totalCount']
         if discussion['comments']['totalCount']:
             fields = FIELDS + ' isMinimized deletedAt'
             for comment in children(discussion['id'], 'Discussion', 'comments', fields + ' replies{totalCount}'):
                 entries.append(comment)
+                count += comment['replies']['totalCount']
                 if comment['replies']['totalCount'] and not comment['isMinimized'] and not comment['deletedAt']:
-                    entries.extend(children(comment['id'], 'DiscussionComment', 'replies', fields))
+                    for reply in children(comment['id'], 'DiscussionComment', 'replies', fields):
+                        entries.append(dict(reply, parentId=comment['id']))
         discussion['entries'] = entries
+        discussion['entryCount'] = count
         discussions.append(discussion)
     return repo_fields['owner']['id'], issues, discussions
 

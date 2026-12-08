@@ -95,30 +95,83 @@ class CommunityTests(unittest.TestCase):
         self.assertIsNone(shared['url'])
         self.assertEqual([c['body'] for c in shared['comments']], ['Old comment'])
 
+    def test_reply_discussions_attach_to_visible_targets_and_keep_recipe_adoption(self):
+        root = self.review(1)
+        root['entries'] = [issue(2, '', 'Legacy issue reply')]
+        attachment = issue(3, '', native_block({'type': 'attachment', 'recipe': self.recipe}))
+        native = issue(4, '', 'Native reply', parentId=attachment['id'])
+        nested = issue(5, '', 'Reply to the native reply')
+        moderated = issue(6, '', 'Hidden', isMinimized=True)
+        threads = [
+            discussion(20, 'Day Lab replies [I_4]', [nested]),
+            discussion(21, 'Day Lab replies [I_2]', [attachment, native, moderated]),
+            discussion(22, 'Day Lab replies [I_6]', [issue(7, '', 'Under hidden comment')]),
+            discussion(23, 'Day Lab replies [unknown]', [issue(8, '', 'Unknown parent')]),
+            discussion(24, 'Day Lab replies [I_9]', [issue(9, '', 'Unreachable cycle')]),
+            discussion(25, 'Day Lab replies [I_2]', [issue(10, '', 'Duplicate discussion title')]),
+        ]
+        shared = project(('owner-id', [root], threads), self.catalog, self.receipts)['community']
+        self.assertEqual([(c['id'], c.get('parentId')) for c in shared['comments']],
+                         [('I_1', None), ('I_2', 'I_1'), ('I_3', 'I_2'), ('I_4', 'I_3'), ('I_5', 'I_4')])
+        self.assertEqual(shared['replyCounts'], {'I_2': 3, 'I_4': 1})
+        recipe_reply = shared['comments'][2]
+        self.assertEqual(recipe_reply['recipe']['name'], 'Latte (2)')
+        command = self.command(11, 'adopt', commentId=recipe_reply['id'], revision=recipe_reply['revision'])
+        project(('owner-id', [root, command], list(reversed(threads))), self.catalog, self.receipts)
+        self.assertEqual(self.catalog[-1]['source']['commentId'], recipe_reply['id'])
+        root['state'] = 'CLOSED'
+        hidden = project(('owner-id', [root], threads), self.catalog, self.receipts)['community']
+        self.assertEqual(hidden['comments'], [])
+        self.assertEqual(hidden['replyCounts'], {})
+
+    def test_reply_to_attachment_only_parent_disappears_if_parent_becomes_unpublishable(self):
+        invalid_recipe = dict(self.recipe, kind='Unknown kind')
+        root = issue(1, '', native_block({'type': 'attachment', 'recipe': invalid_recipe}))
+        threads = [discussion(10, 'Day Lab community', [root]),
+                   discussion(11, 'Day Lab replies [I_1]', [issue(2, '', 'Reply')])]
+        shared = project(('owner-id', [], threads), self.catalog, self.receipts)['community']
+        self.assertEqual(shared['comments'], [])
+        self.assertEqual(shared['replyCounts'], {})
+
+    def test_empty_legacy_issue_keeps_its_existing_public_comments(self):
+        review = issue(1, 'Day Lab review [base-0]', '', entries=[issue(2, '', 'Legacy comment')])
+        panel = discussion(3, 'Day Lab replies [I_2]', [issue(3, '', 'Reply')])
+        shared = project(('owner-id', [review], [panel]), self.catalog, self.receipts)['community']
+        self.assertEqual([(c['id'], c.get('parentId')) for c in shared['comments']],
+                         [('I_2', None), ('I_3', 'I_2')])
+        review['deletedAt'] = 'today'
+        shared = project(('owner-id', [review], [panel]), self.catalog, self.receipts)['community']
+        self.assertEqual(shared['comments'], [])
+
     def test_read_snapshot_fetches_shared_comments_and_visible_replies(self):
         common = dict(discussion(12, 'Day Lab community', []), id='D12', comments={'totalCount': 2})
         other = dict(discussion(14, 'Other announcement', []), id='D14', comments={'totalCount': 0})
+        panel = dict(discussion(15, 'Day Lab replies [C1]', []), id='D15', comments={'totalCount': 1})
         first = issue(1, '', 'Main', id='C1', isMinimized=False, deletedAt=None, replies={'totalCount': 1})
         hidden = issue(2, '', 'Moderated', id='C2', isMinimized=True, deletedAt=None, replies={'totalCount': 5})
         reply = issue(3, '', 'Reply')
+        panel_reply = issue(4, '', 'Panel reply', id='C4', isMinimized=False, deletedAt=None, replies={'totalCount': 1})
+        nested = issue(5, '', 'Nested reply')
         reads = []
 
         def query(source, **variables):
             if 'owner{id}' in source:
                 return {'repository': {'id': 'repo', 'owner': {'id': 'owner-id'}}}
-            key, entries = ('issues', []) if 'issues(states' in source else ('discussions', [other, common])
+            key, entries = ('issues', []) if 'issues(states' in source else ('discussions', [other, panel, common])
             return {'node': {key: {'nodes': entries, 'pageInfo': {'hasNextPage': False}}}}
 
         def children(node_id, node_type, key, fields):
             reads.append((node_id, key))
-            return {'D12': [first, hidden], 'C1': [reply]}[node_id]
+            return {'D12': [first, hidden], 'C1': [reply], 'D15': [panel_reply], 'C4': [nested]}[node_id]
 
         read = implementation['read_snapshot']
         with patch.dict(read.__globals__, query=query, children=children):
             snapshot = read('example/site', self.catalog)
-        self.assertEqual(reads, [('D12', 'comments'), ('C1', 'replies')])
+        self.assertEqual(reads, [('D15', 'comments'), ('C4', 'replies'), ('D12', 'comments'), ('C1', 'replies')])
         feed = project(snapshot, self.catalog, self.receipts)
-        self.assertEqual([c['body'] for c in feed['community']['comments']], ['Main', 'Reply'])
+        self.assertEqual([(c['body'], c.get('parentId')) for c in feed['community']['comments']],
+                         [('Main', None), ('Reply', 'C1'), ('Panel reply', 'C1'), ('Nested reply', 'C4')])
+        self.assertEqual(feed['community']['replyCounts'], {'C1': 2})
 
     def test_native_attachment_before_after_or_between_review_paragraphs(self):
         recipe = dict(self.recipe, name='🍵 手冲', steps='保留 <!-- 备注 --> 和 --!>\n加水。')

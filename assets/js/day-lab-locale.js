@@ -38,6 +38,8 @@
     'Open this recipe on the website': '在网站上打开这个配方',
     'Open Day Lab on the website to comment.': '在网站上打开生活实验室即可留言。',
     'Open Day Lab': '打开生活实验室',
+    'Open Day Lab on the website to reply.': '在网站上打开生活实验室即可回复。',
+    'The reply editor could not load. Reload Day Lab to try again.': '回复框加载失败，请刷新生活实验室页面后重试。',
     'The comment editor could not load. You can open the discussion on GitHub.': '评论框加载失败，你可以前往 GitHub 查看讨论。',
   };
 

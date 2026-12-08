@@ -14,6 +14,23 @@
 }
 .comment-meta strong { color: var(--ink); }
 .comment-meta a { color: inherit; }
+.comment-reply {
+  display: block; width: fit-content; min-height: 32px; margin-top: 3px; padding: 3px 0;
+  background: transparent; border: 0; color: var(--green); font-size: .85rem;
+}
+.comment-reply:hover { text-decoration: underline; }
+.comment-replies {
+  list-style: none; margin: 6px 0 0; padding: 0; padding-inline-start: clamp(10px, 3vw, 22px);
+  border-inline-start: 2px solid var(--line);
+}
+.comment-replies > li + li { padding-top: 12px; }
+.comment-replies .comment-replies .comment-replies { padding-inline-start: 0; border: 0; }
+#day-lab-reply-context {
+  max-height: 4.65em; overflow: auto; padding-inline-start: 12px; margin: 12px 0 18px;
+  border-inline-start: 2px solid var(--line); color: var(--muted);
+}
+#day-lab-reply-context:empty, #day-lab-reply-status:empty { display: none; }
+#day-lab-reply-dialog { width: min(calc(100% - 24px), 620px); }
 .comment-list p.comment-body { margin-top: 4px; white-space: pre-wrap; }
 .comment-attachment {
   display: inline-flex; align-items: baseline; gap: 7px; max-width: 100%;
@@ -41,4 +58,5 @@
 #day-lab-compose textarea { resize: vertical; }
 @media (pointer: coarse) {
   .comment-attachment { min-height: 44px; align-items: center; }
+  .comment-reply { min-height: 44px; }
 }

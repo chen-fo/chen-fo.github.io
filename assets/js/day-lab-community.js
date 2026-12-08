@@ -9,6 +9,14 @@
   const repoPath = new URL(repository).pathname;
   const list = byId('community-comments');
   const dialog = byId('community-recipe');
+  const replyDialog = byId('day-lab-reply-dialog');
+  const replyStorageKey = 'day-lab:reply:' + panel.dataset.repo;
+  const pendingReplyCounts = new Map();
+  let replyParentId = null;
+  let replySyncStarted = false;
+  let replyUpdated = false;
+  let restoreReplyId = null;
+  try { restoreReplyId = sessionStorage.getItem(replyStorageKey); } catch { /* Storage can be disabled. */ }
   let projectId = null;
   let community = {number: null, comments: []};
   let loaded = false;
@@ -57,8 +65,10 @@
     return url.href;
   }
 
-  function awaitingDiscussion() {
-    if (!nativeCount || (!loaded && !failed)) return false;
+  function awaitingComments() {
+    if (!loaded && !failed) return false;
+    if (pendingReplyCounts.size) return true;
+    if (!nativeCount) return false;
     if (nativeCount.count && community.number !== nativeCount.number) return true;
     // Only comments and replies from the shared Discussion count towards its giscus total.
     const discussion = repository + '/discussions/' + nativeCount.number + '#';
@@ -72,7 +82,7 @@
   }
 
   function scheduleSync() {
-    if (!awaitingDiscussion() || document.hidden) {
+    if (!awaitingComments() || document.hidden) {
       cancelSync();
       return;
     }
@@ -136,10 +146,54 @@
     }
   }
 
-  function renderComment(comment) {
+  function replyAuthor(comment) {
+    return comment.author ? '@' + comment.author : label('Deleted account', '已注销账号');
+  }
+
+  function replyTitle(comment) {
+    return label('Reply to ', '回复 ') + replyAuthor(comment);
+  }
+
+  function renderReplyDialog(comment) {
+    byId('day-lab-reply-title').textContent = replyTitle(comment);
+    const body = comment.body && window.dayLabMentions.renderBody(comment.body).textContent;
+    const excerpt = (body || [comment.recipe?.emoji, comment.recipe?.name].filter(Boolean).join(' ')).trim().replace(/\s+/gu, ' ');
+    // Keep enough of the original comment to identify it on a narrow screen.
+    const characters = [...excerpt];
+    byId('day-lab-reply-context').textContent = characters.length > 200 ? characters.slice(0, 199).join('') + '…' : excerpt;
+    byId('day-lab-reply-close').textContent = label('Close', '关闭');
+    let status = '';
+    if (pendingReplyCounts.has(comment.id)) {
+      status = syncAttempt < syncDelays.length || pending
+        ? label('Syncing replies…', '正在同步回复…')
+        : label('Replies are taking longer to sync. Close and refresh the comments in a moment.', '回复同步需要一些时间。可以先关闭窗口，稍后刷新留言。');
+    } else if (replyUpdated) {
+      status = label('Replies updated. Close to view them.', '回复已更新，关闭窗口即可查看。');
+    }
+    byId('day-lab-reply-status').textContent = status;
+  }
+
+  function openReply(comment) {
+    replyParentId = comment.id;
+    replySyncStarted = false;
+    replyUpdated = false;
+    // Signing in through the widget can navigate away and return to a fresh page.
+    try { sessionStorage.setItem(replyStorageKey, comment.id); } catch { /* The editor still works without persistence. */ }
+    renderReplyDialog(comment);
+    replyDialog.showModal();
+    document.dispatchEvent(new CustomEvent('day-lab:reply-open', {detail: {parentId: comment.id}}));
+  }
+
+  function renderComment(comment, parent) {
     const item = element('li');
+    item.id = 'day-lab-comment-' + comment.id;
     const meta = element('div', null, 'comment-meta');
     meta.append(element('strong', comment.author || label('Deleted account', '已注销账号')));
+    if (parent) {
+      const context = element('a', label('to ', '回复 ') + replyAuthor(parent));
+      context.href = '#day-lab-comment-' + parent.id;
+      meta.append(context);
+    }
     const date = new Date(comment.createdAt);
     if (Number.isFinite(date.getTime())) {
       const time = element('time', date.toLocaleDateString(locale.language, {year: 'numeric', month: 'short', day: 'numeric'}));
@@ -176,7 +230,40 @@
       attachment.addEventListener('click', () => openRecipe(comment));
       item.append(attachment);
     }
+    const reply = element('button', label('Reply', '回复'), 'comment-reply');
+    reply.type = 'button';
+    reply.dataset.commentId = comment.id;
+    reply.setAttribute('aria-label', replyTitle(comment));
+    reply.setAttribute('aria-haspopup', 'dialog');
+    reply.setAttribute('aria-controls', replyDialog.id);
+    reply.addEventListener('click', () => openReply(comment));
+    item.append(reply);
     return item;
+  }
+
+  function renderThreads(comments) {
+    const ids = new Set(comments.map(comment => comment.id));
+    const byParent = new Map();
+    for (const comment of comments) {
+      const parentId = ids.has(comment.parentId) ? comment.parentId : null;
+      if (!byParent.has(parentId)) byParent.set(parentId, []);
+      byParent.get(parentId).push(comment);
+    }
+    const fragment = document.createDocumentFragment();
+    const groups = [{parent: null, container: fragment}];
+    for (const {parent, container} of groups) {
+      for (const comment of byParent.get(parent?.id ?? null) || []) {
+        const item = renderComment(comment, parent);
+        container.append(item);
+        if (!byParent.has(comment.id)) continue;
+        const replies = element('ol', null, 'comment-replies');
+        replies.setAttribute('role', 'list');
+        replies.setAttribute('aria-label', label('Replies to ', '回复给 ') + replyAuthor(comment));
+        item.append(replies);
+        groups.push({parent: comment, container: replies});
+      }
+    }
+    list.replaceChildren(fragment);
   }
 
   function render() {
@@ -195,11 +282,11 @@
     byId('catalog-add').textContent = label('Add to main list', '新增主配方');
     byId('catalog-edit').textContent = label('Edit this recipe', '编辑本配方');
     const comments = community.comments;
-    list.replaceChildren(...comments.map(renderComment));
+    renderThreads(comments);
     let status = '';
     if (!loaded && !failed) status = label('Loading comments…', '正在载入留言…');
     else if (failed) status = label('Could not refresh comments. You can also read them on GitHub.', '暂时无法更新留言，你也可以前往 GitHub 查看。');
-    else if (awaitingDiscussion()) {
+    else if (awaitingComments()) {
       status = syncAttempt < syncDelays.length || pending
         ? label('Syncing comments from the discussion…', '正在同步讨论中的留言…')
         : label('Comments are still syncing. Try refreshing the list in a moment.', '留言还在同步，稍后可以刷新列表。');
@@ -207,6 +294,18 @@
     else if (!comments.length) status = label('No comments yet.', '还没有留言。');
     byId('community-status').textContent = status;
     if (dialog.open) renderDialog();
+    if (replyDialog.open) {
+      const parent = comments.find(comment => comment.id === replyParentId);
+      if (parent) renderReplyDialog(parent);
+      else replyDialog.close();
+    } else if (loaded && restoreReplyId) {
+      const parent = comments.find(comment => comment.id === restoreReplyId);
+      restoreReplyId = null;
+      if (parent) openReply(parent);
+      else {
+        try { sessionStorage.removeItem(replyStorageKey); } catch { /* Storage can be disabled. */ }
+      }
+    }
   }
 
   function readCommunity(data) {
@@ -245,6 +344,12 @@
     }
   }
 
+  function settleReplyCount(id, projected) {
+    const expectation = pendingReplyCounts.get(id);
+    pendingReplyCounts.delete(id);
+    if (replyParentId === id && replySyncStarted && expectation && projected !== expectation.from) replyUpdated = true;
+  }
+
   async function refresh(bypassCache = false) {
     if (pending) return pending;
     lastRequest = Date.now();
@@ -263,6 +368,16 @@
         }
         loaded = true;
         failed = false;
+        const visibleIds = new Set(community.comments.map(comment => comment.id));
+        for (const [id, {from, count}] of pendingReplyCounts) {
+          if (!visibleIds.has(id)) {
+            pendingReplyCounts.delete(id);
+            continue;
+          }
+          // A single projection can publish several visitors' replies together.
+          const projected = community.replyCounts?.[id] ?? 0;
+          if (count > from ? projected >= count : projected <= count) settleReplyCount(id, projected);
+        }
       } catch {
         failed = true;
       } finally {
@@ -378,6 +493,15 @@
   });
   byId('catalog-cancel').addEventListener('click', () => byId('catalog-editor').close());
   byId('community-close').addEventListener('click', () => dialog.close());
+  byId('day-lab-reply-close').addEventListener('click', () => replyDialog.close());
+  replyDialog.addEventListener('close', () => {
+    if (replyDialog.open) return;
+    const parentId = replyParentId;
+    replyParentId = null;
+    try { sessionStorage.removeItem(replyStorageKey); } catch { /* Storage can be disabled. */ }
+    const trigger = [...list.querySelectorAll('.comment-reply')].find(button => button.dataset.commentId === parentId);
+    (trigger || byId('community-refresh')).focus({preventScroll: true});
+  });
   dialog.addEventListener('close', () => {
     const trigger = [...list.querySelectorAll('.comment-attachment')].find(el => el.dataset.commentId === openedComment?.id);
     if (trigger) trigger.focus({preventScroll: true});
@@ -411,6 +535,26 @@
     if (number === null ? count !== 0 : !Number.isSafeInteger(number) || number <= 0) return;
     if (nativeCount?.number === number && nativeCount.count === count) return;
     nativeCount = {number, count};
+    cancelSync();
+    syncAttempt = 0;
+    scheduleSync();
+    render();
+  });
+  document.addEventListener('day-lab:reply-count', event => {
+    const {parentId, count} = event.detail || {};
+    if (!Number.isSafeInteger(count) || count < 0 || !community.comments.some(comment => comment.id === parentId)) return;
+    const projected = community.replyCounts?.[parentId] ?? 0;
+    if (projected === count) {
+      if (!pendingReplyCounts.has(parentId)) return;
+      settleReplyCount(parentId, projected);
+    } else {
+      if (pendingReplyCounts.get(parentId)?.count === count) return;
+      pendingReplyCounts.set(parentId, {from: projected, count});
+      if (replyParentId === parentId) {
+        replySyncStarted = true;
+        replyUpdated = false;
+      }
+    }
     cancelSync();
     syncAttempt = 0;
     scheduleSync();

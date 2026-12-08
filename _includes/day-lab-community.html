@@ -6,7 +6,7 @@
   {% include day-lab-composer.html %}
   {% include day-lab-discussion.html %}
   <p id="community-status" class="muted" role="status"></p>
-  <ol id="community-comments" class="comment-list" aria-labelledby="community-title"></ol>
+  <ol id="community-comments" class="comment-list" role="list" aria-labelledby="community-title"></ol>
   <div class="community-links">
     <button id="community-refresh" class="community-source" type="button">Refresh comments</button>
     <a id="community-source" class="community-source" target="_blank" rel="noopener"></a>
@@ -18,6 +18,16 @@
   </div>
 </section>
 
+<dialog id="day-lab-reply-dialog" aria-labelledby="day-lab-reply-title" aria-describedby="day-lab-reply-context">
+  <div class="cardheader">
+    <h2 id="day-lab-reply-title"></h2>
+    <button type="button" class="btn" id="day-lab-reply-close" autofocus>Close</button>
+  </div>
+  <blockquote id="day-lab-reply-context"></blockquote>
+  <div id="day-lab-reply-thread"></div>
+  <p id="day-lab-reply-fallback" class="muted" role="status" hidden></p>
+  <p id="day-lab-reply-status" class="muted" role="status"></p>
+</dialog>
 <dialog id="community-recipe" aria-labelledby="community-recipe-name">
   <div class="cardheader">
     <h2 id="community-recipe-name"></h2>
