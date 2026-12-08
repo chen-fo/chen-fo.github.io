@@ -1,180 +1,169 @@
 [
   {
     "id": "base-0",
-    "name": "美式黑咖啡",
+    "name": "Black Coffee",
     "emoji": "☕",
-    "kind": "咖啡",
+    "kind": "Coffee",
     "ingredients": [
-      ["UCC 117速溶咖啡", "2g"],
-      ["热水", "200ml"],
-      ["方糖", "0～1块"]
+      ["UCC 117 instant coffee", "2 g"],
+      ["Hot water", "200 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "咖啡粉放入杯中，加热水搅匀。想喝甜一点再加方糖。",
-    "tip": "浓郁、微苦，适合上午。"
+    "steps": "Put the instant coffee in a mug, add the hot water and stir until dissolved. Add a sugar cube if you like it sweeter.",
+    "tip": "Rich and slightly bitter. A good morning cup."
   },
   {
     "id": "base-1",
-    "name": "牛奶拿铁",
+    "name": "Latte",
     "emoji": "🥛",
-    "kind": "咖啡",
+    "kind": "Coffee",
     "ingredients": [
-      ["UCC 117速溶咖啡", "2g"],
-      ["热水", "40ml"],
-      ["脱脂牛奶", "180ml"],
-      ["方糖", "0～1块"]
+      ["UCC 117 instant coffee", "2 g"],
+      ["Hot water", "40 ml"],
+      ["Skim milk", "180 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "先用热水化开咖啡粉，再倒入牛奶搅匀。",
-    "tip": "比黑咖啡柔和；常温牛奶加入后成品偏温。"
+    "steps": "Dissolve the coffee in the hot water. Pour in the milk and stir.",
+    "tip": "Milder than black coffee. Room-temperature milk makes a lukewarm latte."
   },
   {
     "id": "base-2",
-    "name": "摩卡",
+    "name": "Mocha",
     "emoji": "🍫",
-    "kind": "咖啡",
+    "kind": "Coffee",
     "ingredients": [
-      ["UCC速溶咖啡", "1.5g"],
-      ["纯可可粉", "5g"],
-      ["热水", "45ml"],
-      ["脱脂牛奶", "180ml"],
-      ["方糖", "0～1块"]
+      ["UCC instant coffee", "1.5 g"],
+      ["Unsweetened cocoa powder", "5 g"],
+      ["Hot water", "45 ml"],
+      ["Skim milk", "180 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "先将咖啡和可可粉用少量热水调成顺滑糊状，再加入牛奶和方糖。",
-    "tip": "咖啡与巧克力香结合。"
+    "steps": "Stir the coffee and cocoa into a smooth paste with a little hot water. Stir in the rest of the water, then the milk and sugar to taste.",
+    "tip": "The cocoa adds a chocolate note to the coffee."
   },
   {
     "id": "base-3",
-    "name": "伯爵红茶",
+    "name": "Earl Grey Tea",
     "emoji": "🫖",
-    "kind": "茶",
+    "kind": "Tea",
     "ingredients": [
-      ["川宁伯爵红茶", "1包"],
-      ["热水", "220ml"],
-      ["方糖", "0～1块"]
+      ["Twinings Earl Grey tea", "1 bag"],
+      ["Hot water", "220 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "热水泡茶约3～5分钟，取出茶包后按喜好加糖。",
-    "tip": "佛手柑香明显。"
+    "steps": "Steep the tea bag in hot water for 3–5 minutes. Remove the bag and sweeten to taste.",
+    "tip": "A pronounced bergamot aroma."
   },
   {
     "id": "base-4",
-    "name": "伯爵鲜奶茶",
+    "name": "Earl Grey Milk Tea",
     "emoji": "🧋",
-    "kind": "茶",
+    "kind": "Tea",
     "ingredients": [
-      ["川宁伯爵红茶", "1包"],
-      ["热水", "100ml"],
-      ["脱脂牛奶", "140ml"],
-      ["方糖", "0～1块"]
+      ["Twinings Earl Grey tea", "1 bag"],
+      ["Hot water", "100 ml"],
+      ["Skim milk", "140 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "用热水泡出较浓红茶，约5分钟后取出茶包，再加入牛奶。",
-    "tip": "清爽型英式奶茶。"
+    "steps": "Steep the tea bag for about 5 minutes for a strong brew. Remove the bag and add the milk.",
+    "tip": "A light, English-style milk tea."
   },
   {
     "id": "base-5",
-    "name": "纯抹茶",
+    "name": "Plain Matcha",
     "emoji": "🍵",
-    "kind": "抹茶",
+    "kind": "Matcha",
     "ingredients": [
-      ["贵茶绿初抹茶粉", "2g"],
-      ["70～80℃温水", "180ml"],
-      ["方糖", "可不加"]
+      ["Guicha Lüchu matcha powder", "2 g"],
+      ["Water at 70–80 °C", "180 ml"],
+      ["Sugar cubes", "Optional"]
     ],
-    "steps": "先用30ml温水将抹茶搅成茶浆，再补入其余温水。",
-    "tip": "茶香更直接，略带苦涩。"
+    "steps": "Stir the matcha into 30 ml of the warm water to make a smooth paste. Stir in the remaining water.",
+    "tip": "A pronounced green tea flavor with a hint of bitterness."
   },
   {
     "id": "base-6",
-    "name": "抹茶拿铁",
+    "name": "Matcha Latte",
     "emoji": "🌿",
-    "kind": "抹茶",
+    "kind": "Matcha",
     "ingredients": [
-      ["贵茶绿初抹茶粉", "2.5g"],
-      ["70～80℃温水", "40ml"],
-      ["脱脂牛奶", "190ml"],
-      ["方糖", "0～1块"]
+      ["Guicha Lüchu matcha powder", "2.5 g"],
+      ["Water at 70–80 °C", "40 ml"],
+      ["Skim milk", "190 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "用温水将抹茶调匀，再倒入牛奶，按喜好加糖。",
-    "tip": "建议先试不加糖版本。"
+    "steps": "Stir the matcha into the warm water until smooth. Pour in the milk and sweeten to taste.",
+    "tip": "Try it unsweetened first."
   },
   {
     "id": "base-7",
-    "name": "热可可",
+    "name": "Hot Cocoa",
     "emoji": "🍫",
-    "kind": "可可",
+    "kind": "Cocoa",
     "ingredients": [
-      ["展艺纯可可粉", "6g"],
-      ["热水", "40ml"],
-      ["脱脂牛奶", "190ml"],
-      ["方糖", "1～2块，可调整"]
+      ["Zhanyi unsweetened cocoa powder", "6 g"],
+      ["Hot water", "40 ml"],
+      ["Skim milk", "190 ml"],
+      ["Sugar cubes", "1–2 cubes, to taste"]
     ],
-    "steps": "先用少量热水将可可粉调成糊，再加入牛奶搅拌。",
-    "tip": "浓郁巧克力香，可可粉可能稍有沉淀。"
+    "steps": "Mix the cocoa with a little hot water to form a paste. Stir in the remaining water and the milk.",
+    "tip": "Rich and chocolatey. A little cocoa may settle at the bottom."
   },
   {
     "id": "base-8",
-    "name": "清爽可可水",
+    "name": "Light Cocoa",
     "emoji": "🤎",
-    "kind": "可可",
+    "kind": "Cocoa",
     "ingredients": [
-      ["纯可可粉", "5g"],
-      ["热水", "210ml"],
-      ["方糖", "0～1块"]
+      ["Unsweetened cocoa powder", "5 g"],
+      ["Hot water", "210 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "先用30ml热水调匀可可粉，再加入剩余热水搅拌。",
-    "tip": "不加奶的清淡版本。"
+    "steps": "Mix the cocoa with 30 ml of the hot water until smooth. Stir in the remaining water.",
+    "tip": "Light and dairy-free."
   },
   {
     "id": "base-9",
-    "name": "抹茶可可",
+    "name": "Matcha Cocoa",
     "emoji": "🍵",
-    "kind": "创意",
+    "kind": "Blends",
     "ingredients": [
-      ["抹茶粉", "1g"],
-      ["纯可可粉", "4g"],
-      ["温热水", "45ml"],
-      ["脱脂牛奶", "180ml"],
-      ["方糖", "0～1块"]
+      ["Matcha powder", "1 g"],
+      ["Unsweetened cocoa powder", "4 g"],
+      ["Warm water", "45 ml"],
+      ["Skim milk", "180 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "两种粉分别用少量温热水调匀，混合后加入牛奶。",
-    "tip": "茶香与巧克力香结合，属于尝鲜搭配。"
+    "steps": "Mix the matcha and cocoa separately, using a little warm water for each. Combine the two mixtures and add the milk.",
+    "tip": "A blend of green tea and chocolate flavors."
   },
   {
     "id": "base-10",
-    "name": "抹茶咖啡拿铁",
+    "name": "Matcha Coffee Latte",
     "emoji": "☕",
-    "kind": "创意",
+    "kind": "Blends",
     "ingredients": [
-      ["抹茶粉", "1.5g"],
-      ["速溶咖啡", "1g"],
-      ["温热水", "50ml"],
-      ["脱脂牛奶", "180ml"]
+      ["Matcha powder", "1.5 g"],
+      ["Instant coffee", "1 g"],
+      ["Warm water", "50 ml"],
+      ["Skim milk", "180 ml"]
     ],
-    "steps": "抹茶与咖啡分别用适宜温度的水调开，再混合加入牛奶。",
-    "tip": "茶和咖啡的咖啡因会叠加。"
+    "steps": "Prepare the matcha and coffee separately, using water at the temperature recommended for each. Combine and add the milk.",
+    "tip": "Both the matcha and the coffee contribute caffeine."
   },
   {
     "id": "base-11",
-    "name": "伯爵摩卡奶茶",
+    "name": "Earl Grey Mocha Milk Tea",
     "emoji": "🫖",
-    "kind": "创意",
+    "kind": "Blends",
     "ingredients": [
-      ["伯爵茶包", "1包"],
-      ["纯可可粉", "4g"],
-      ["热水", "100ml"],
-      ["脱脂牛奶", "140ml"],
-      ["方糖", "0～1块"]
+      ["Earl Grey tea", "1 bag"],
+      ["Unsweetened cocoa powder", "4 g"],
+      ["Hot water", "100 ml"],
+      ["Skim milk", "140 ml"],
+      ["Sugar cubes", "0–1 cube"]
     ],
-    "steps": "先泡浓茶，取出茶包；另用少量热茶调匀可可粉，加入剩余茶与牛奶。",
-    "tip": "带佛手柑和可可的复合香气。"
-  },
-  {
-    "id": "paper-corner-bookmark",
-    "name": "包装纸折角书签",
-    "emoji": "📖",
-    "kind": "纸艺",
-    "ingredients": [
-      ["旧包装纸", "10 cm × 10 cm，1 张"]
-    ],
-    "steps": "1. 将正方形纸沿对角线对折成三角形，长边朝自己，直角朝上。\n2. 把左右两角分别折到顶角，压出折痕后展开。\n3. 把顶角上层的纸向下折到长边中点。\n4. 再把左右两角沿折痕向上折，将两个角分别塞进口袋，压平后套在书页一角。",
-    "tip": "薄包装纸折好后贴页。给厚书页用时，可以把纸边长改为 12 cm，比较两种尺寸套上书角后的松紧。"
+    "steps": "Brew a strong cup of Earl Grey and remove the tea bag. Mix the cocoa with a little of the hot tea until smooth, then stir in the rest of the tea and the milk.",
+    "tip": "Bergamot and cocoa aromas come through together."
   }
 ]

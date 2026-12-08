@@ -2,9 +2,8 @@
 layout: about
 title: about
 permalink: /
-subtitle: 陈凡可
 description: Fanke Chen is a PhD student at Tongji University studying reinforcement learning in multi-agent systems and robot manipulation.
-keywords: Fanke Chen, 陈凡可, Tongji University, reinforcement learning, multi-agent systems, embodied intelligence, robot manipulation
+keywords: Fanke Chen, Tongji University, reinforcement learning, multi-agent systems, embodied intelligence, robot manipulation
 
 profile:
   align: right

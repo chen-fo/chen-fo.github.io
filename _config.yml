@@ -136,6 +136,13 @@ related_blog_posts:
   enabled: true
   max_related: 5
 
+# Shared reactions and comments for public Day Lab recipes
+day_lab_discussions:
+  repo: chen-fo/chen-fo.github.io
+  repo_id: R_kgDOUGub1g
+  category: Announcements
+  category_id: DIC_kwDOUGub1s4DM8m1
+
 # Giscus comments (RECOMMENDED)
 # Follow instructions on https://giscus.app/ to setup for your repo to fill out
 # the information below.

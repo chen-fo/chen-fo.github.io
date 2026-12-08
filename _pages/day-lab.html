@@ -2,10 +2,10 @@
 layout: none
 title: day lab
 permalink: /day-lab/
-description: 配方与生活 DIY 手记，记录材料用量、制作方法和每次试验的结果。
+description: A notebook for recipes and everyday DIY projects. Keep track of materials, quantities, methods and results.
 ---
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,7 +20,7 @@ description: 配方与生活 DIY 手记，记录材料用量、制作方法和�
     <header class="site-header">
       <div class="header-inner">
         <a class="site-name" href="{{ '/' | relative_url }}">{{ site.first_name }} {{ site.last_name }}</a>
-        <nav aria-label="网站导航" lang="en">
+        <nav aria-label="Main navigation">
           <a href="{{ '/' | relative_url }}">about</a>
           <a href="{{ '/blog/' | relative_url }}">blog</a>
           <a aria-current="page" href="{{ page.url | relative_url }}">day lab</a>
@@ -31,21 +31,22 @@ description: 配方与生活 DIY 手记，记录材料用量、制作方法和�
     <main>
       <div class="intro">
         <div>
-          <h1><span aria-hidden="true">🧪</span> <span lang="en">day lab</span></h1>
-          <p class="muted">配方与生活 DIY 手记。选一个项目，查看材料和做法，记下每次试做的调整。</p>
+          <h1><span aria-hidden="true">🧪</span> day lab</h1>
+          <p class="muted">A notebook for recipes and everyday DIY. Pick a project, try a different amount or method, and record how it turns out.</p>
         </div>
-        <button class="btn primary requires-js" id="newRecipe" type="button">＋ 添加项目</button>
+        <button class="btn primary requires-js" id="newRecipe" type="button">+ Add project</button>
       </div>
 
       <div class="requires-js">
-        <div id="filters" class="toolbar" role="group" aria-label="筛选项目"></div>
-        <input id="search" class="search" type="search" placeholder="搜索项目或材料…" aria-label="搜索项目或材料">
-        <div id="tiles" class="tiles" role="group" aria-label="项目列表"></div>
-        <section id="detail" class="card" tabindex="-1" aria-label="项目详情"></section>
+        <div id="filters" class="toolbar" role="group" aria-label="Filter projects"></div>
+        <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials">
+        <div id="tiles" class="tiles" role="group" aria-label="Projects"></div>
+        <section id="detail" class="card" tabindex="-1" aria-label="Project details"></section>
+        {% include day-lab-discussion.html %}
       </div>
 
       <noscript>
-        <p class="muted">启用 JavaScript 即可搜索、收藏项目和记录试验。</p>
+        <p class="muted">Enable JavaScript to search projects and record trials.</p>
         {% for project in site.data.day_lab %}
         <details class="card">
           <summary>{{ project.emoji | escape }} {{ project.name | escape }}</summary>
@@ -60,61 +61,52 @@ description: 配方与生活 DIY 手记，记录材料用量、制作方法和�
         {% endfor %}
       </noscript>
 
-      <section class="card backup requires-js" aria-labelledby="backupTitle">
-        <h2 id="backupTitle">我的记录与备份</h2>
-        <p class="muted">这里的公开项目由站点提供。你的收藏、新增项目和试验记录保存在当前浏览器，换设备前可以导出 JSON 备份。旧版饮品菜单的备份也可以导入。</p>
-        <div class="buttons">
-          <button class="btn" id="export" type="button">↓ 导出备份</button>
-          <button class="btn" id="import" type="button">↑ 导入备份</button>
-          <input id="file" type="file" accept="application/json,.json" hidden>
-        </div>
-      </section>
     </main>
 
     <dialog id="editor" aria-labelledby="editorTitle">
-      <h2 id="editorTitle">添加项目</h2>
+      <h2 id="editorTitle">Add project</h2>
+      <p class="muted">Projects and trials you save here stay in this browser.</p>
       <form id="recipeForm">
         <div class="formgrid">
           <div class="field">
-            <label for="recipeName">项目名称</label>
+            <label for="recipeName">Project name</label>
             <input id="recipeName" required maxlength="100" autocomplete="off">
           </div>
           <div class="field">
-            <label for="recipeEmoji">图标</label>
+            <label for="recipeEmoji">Emoji</label>
             <input id="recipeEmoji" maxlength="24" placeholder="🧪">
           </div>
         </div>
         <div class="field">
-          <label for="recipeKind">分类</label>
-          <input id="recipeKind" list="kindOptions" maxlength="60" required placeholder="选择或输入分类">
+          <label for="recipeKind">Category</label>
+          <input id="recipeKind" list="kindOptions" maxlength="60" required placeholder="Choose or enter a category">
           <datalist id="kindOptions">
-            <option value="咖啡"></option>
-            <option value="茶"></option>
-            <option value="抹茶"></option>
-            <option value="可可"></option>
-            <option value="创意"></option>
-            <option value="料理"></option>
-            <option value="纸艺"></option>
-            <option value="收纳"></option>
-            <option value="园艺"></option>
+            <option value="Coffee"></option>
+            <option value="Tea"></option>
+            <option value="Matcha"></option>
+            <option value="Cocoa"></option>
+            <option value="Blends"></option>
+            <option value="Cooking"></option>
+            <option value="Home DIY"></option>
+            <option value="Gardening"></option>
           </datalist>
         </div>
         <div class="field">
-          <label for="recipeIngredients">材料与用量</label>
-          <span id="amountHint" class="hint">每行一项，用冒号分开材料和用量。</span>
-          <textarea id="recipeIngredients" rows="4" required aria-describedby="amountHint" placeholder="卡纸：1 张"></textarea>
+          <label for="recipeIngredients">Materials and amounts</label>
+          <span id="amountHint" class="hint">Enter one item per line. Separate the material and amount with a colon.</span>
+          <textarea id="recipeIngredients" rows="4" required aria-describedby="amountHint" placeholder="Milk: 150 ml"></textarea>
         </div>
         <div class="field">
-          <label for="recipeSteps">制作方法</label>
+          <label for="recipeSteps">Method</label>
           <textarea id="recipeSteps" rows="3" required></textarea>
         </div>
         <div class="field">
-          <label for="recipeTip" id="tipLabel">备注</label>
+          <label for="recipeTip" id="tipLabel">Notes</label>
           <textarea id="recipeTip" rows="2"></textarea>
         </div>
         <div class="buttons form-actions">
-          <button class="btn primary" type="submit">保存项目</button>
-          <button class="btn" type="button" id="close">取消</button>
+          <button class="btn primary" type="submit">Save project</button>
+          <button class="btn" type="button" id="close">Cancel</button>
         </div>
       </form>
     </dialog>
