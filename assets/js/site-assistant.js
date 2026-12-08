@@ -70,7 +70,7 @@
     here: ['What is Day Lab?', '生活实验室是做什么的？'],
     starter: ['What can I find here?', '这个网站有哪些内容？'],
     signinNote: ['Sign in to get 10 messages per day.', '登录后每天可以发送 10 条消息。'],
-    dataNotice: ['Recent messages are sent to Highland API to answer. This browser stores your chat history.', '近期消息会发送给 Highland API 来生成回答。聊天记录保存在此浏览器。'],
+    dataNotice: ['Highland API receives your recent messages and, when relevant, public Day Lab comments. This browser stores your chat history.', '近期对话会发送给 Highland API。问到 Day Lab 留言时，也会发送相关的公开评论。聊天记录保存在此浏览器。'],
     loading: ['Checking your session…', '正在检查登录状态…'],
     working: ['Thinking…', '正在思考…'],
     preview: ['Preview · sample replies', '预览 · 示例回答'],

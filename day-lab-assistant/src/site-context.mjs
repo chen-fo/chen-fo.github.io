@@ -1,3 +1,5 @@
+import {loadCommunityContext} from './community-context.mjs';
+
 const cacheLifetime = 5 * 60 * 1000;
 let cachedSource;
 
@@ -26,18 +28,17 @@ function recipeText(recipe, origin, chinese) {
   ].filter(Boolean).join('\n').slice(0, 1200);
 }
 
-export async function loadSiteContext(env, {pagePath, recipeId, language} = {}) {
+export async function loadSiteContext(env, {pagePath, recipeId, language, questions} = {}) {
   const {origin} = new URL(env.SITE_ORIGIN);
   const nav = [
     'About, research, publications, and internships: ' + origin + '/',
     'Blog: ' + origin + '/blog/',
     'Day Lab recipe notebook: ' + origin + '/day-lab/',
   ];
-  let source;
-  try {
-    source = await publicContent(origin);
-  } catch {
-    return [...nav, 'Detailed public site content is temporarily unavailable.'].join('\n');
+  const source = await publicContent(origin).catch(() => null);
+  const community = await loadCommunityContext({questions, recipeId, recipes: source?.recipes});
+  if (!source) {
+    return {site: [...nav, 'Detailed public site content is temporarily unavailable.'].join('\n'), community};
   }
 
   const page = source.posts.find(post => post.path === pagePath);
@@ -51,7 +52,7 @@ export async function loadSiteContext(env, {pagePath, recipeId, language} = {}) 
   const otherRecipes = recipes.filter(recipe => recipe !== selected)
     .map(recipe => recipeText(recipe, origin, chinese)).join('\n\n').slice(0, 5400);
 
-  return [
+  const site = [
     nav.join('\n'),
     page ? ['Current blog article', page.title, page.excerpt].join('\n') : '',
     selectedText,
@@ -61,4 +62,5 @@ export async function loadSiteContext(env, {pagePath, recipeId, language} = {}) 
     blog ? 'Recent blog posts\n' + blog : '',
     otherRecipes ? 'Day Lab recipes\n' + otherRecipes : '',
   ].filter(Boolean).join('\n\n');
+  return {site, community};
 }

@@ -2,6 +2,8 @@
 
 The Jekyll pages load the assistant when `site_assistant_api` in `_config.yml` contains the public Worker URL. The Worker reads the published website snapshot at `/assets/data/site-assistant.json`. Jekyll builds that snapshot from About, the blog index, and the Day Lab catalog.
 
+For questions about community feedback, the Worker reads the public comment feed on the repository’s `day-lab-community` branch. GitHub Actions updates this feed when public discussions change. The assistant can cite comments, replies and attached recipes as soon as the updated feed reaches its cache.
+
 ## Cloudflare and GitHub
 
 1. Use the D1 database configured in `wrangler.toml`. When setting up a new Cloudflare account, create a D1 database and copy its ID into that file. Initialize the database with `npx wrangler d1 execute site-assistant --remote --file=schema.sql` from this directory.

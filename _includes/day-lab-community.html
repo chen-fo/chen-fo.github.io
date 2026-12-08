@@ -3,6 +3,7 @@
          data-repo="{{ community_repo | escape }}"
          data-feed="https://raw.githubusercontent.com/{{ community_repo | escape }}/day-lab-community/assets/data/day-lab-community.json">
   <h2 id="community-title">Community comments</h2>
+  <p class="hint" data-i18n>The site assistant can quote public comments, replies and attached recipes in its answers.</p>
   {% include day-lab-composer.html %}
   {% include day-lab-discussion.html %}
   <p id="community-status" class="muted" role="status"></p>
