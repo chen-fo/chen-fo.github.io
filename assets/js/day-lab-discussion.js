@@ -2,29 +2,25 @@
   'use strict';
 
   const panel = document.getElementById('recipe-discussion');
-  const title = document.getElementById('discussion-title');
   const thread = document.getElementById('recipe-thread');
   const link = document.getElementById('discussion-link');
   const help = document.getElementById('discussion-help');
   const fallback = document.getElementById('discussion-fallback');
-  const prompt = help.textContent;
-  const heading = title.textContent;
   const findDiscussion = link.textContent;
-  const loadError = 'Reactions could not load. Open the discussion on GitHub to react.';
+  const loadError = 'The comment editor could not load. You can open the discussion on GitHub.';
   const config = panel.dataset;
   const repository = 'https://github.com/' + config.repo;
   let projectId = null;
   let componentScript;
   let componentFailed = false;
-  let helpMessage = prompt;
+  let helpMessage = '';
   let linkLabel = findDiscussion;
 
   function renderLabels() {
     const text = source => window.dayLabLocale?.text(source) ?? source;
-    title.textContent = text(heading);
     help.textContent = text(helpMessage);
-    help.hidden = helpMessage === prompt;
-    fallback.hidden = helpMessage === prompt;
+    help.hidden = !helpMessage;
+    fallback.hidden = !helpMessage;
     link.textContent = text(linkLabel);
   }
 
@@ -61,11 +57,11 @@
     search.searchParams.set('discussions_q', 'in:title "' + term + '"');
     link.href = search.href;
     linkLabel = findDiscussion;
-    helpMessage = componentFailed ? loadError : prompt;
+    helpMessage = componentFailed ? loadError : '';
     if (location.protocol === 'file:') {
       const sitePage = new URL(document.querySelector('link[rel="canonical"]').href);
       sitePage.searchParams.set('recipe', projectId);
-      helpMessage = 'Open this recipe on the website to react.';
+      helpMessage = 'Open this recipe on the website to comment.';
       link.href = sitePage.href;
       linkLabel = 'Open this recipe on the website';
     }
@@ -101,9 +97,16 @@
       document.dispatchEvent(new CustomEvent('day-lab:viewer', { detail: { login: '' } }));
       return;
     }
-    if (typeof update?.error === 'string' && !update.error.includes('Discussion not found')) {
-      helpMessage = 'Reactions are unavailable. Open the discussion on GitHub to react.';
-      renderLabels();
+    if (typeof update?.error === 'string') {
+      if (update.error.includes('Discussion not found')) {
+        // An unused recipe has no discussion until a visitor posts or reacts.
+        document.dispatchEvent(new CustomEvent('day-lab:discussion-count', {
+          detail: { projectId, number: null, count: 0 },
+        }));
+      } else {
+        helpMessage = loadError;
+        renderLabels();
+      }
       return;
     }
     if (update?.viewer || update?.discussion) {
@@ -114,10 +117,17 @@
     if (!discussion || typeof discussion.url !== 'string') return;
     const path = repository + '/discussions/';
     if (discussion.url.startsWith(path) && /^\d+$/.test(discussion.url.slice(path.length))) {
-      helpMessage = prompt;
+      helpMessage = '';
       link.href = discussion.url;
       linkLabel = 'Open this discussion on GitHub';
       renderLabels();
+      const comments = discussion.totalCommentCount;
+      const replies = discussion.totalReplyCount;
+      if (Number.isSafeInteger(comments) && comments >= 0 && Number.isSafeInteger(replies) && replies >= 0) {
+        document.dispatchEvent(new CustomEvent('day-lab:discussion-count', {
+          detail: { projectId, number: Number(discussion.url.slice(path.length)), count: comments + replies },
+        }));
+      }
     }
   });
 })();

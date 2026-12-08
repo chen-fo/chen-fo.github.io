@@ -1,13 +1,12 @@
 {% assign discussions = site.day_lab_discussions %}
-<section class="day-lab-reactions" id="recipe-discussion" aria-labelledby="discussion-title" hidden
-         data-theme="{{ '/assets/css/day-lab-reactions.css' | absolute_url }}"
+<div id="recipe-discussion" hidden
+         data-theme="{{ '/assets/css/day-lab-reactions.css' | absolute_url }}?v={{ site.time | date: '%s' }}"
          data-repo="{{ discussions.repo | escape }}"
          data-repo-id="{{ discussions.repo_id | escape }}"
          data-category="{{ discussions.category | escape }}"
          data-category-id="{{ discussions.category_id | escape }}">
-  <h3 id="discussion-title">Reactions</h3>
-  <p class="muted" id="discussion-help">Give this recipe a reaction on GitHub.</p>
+  <p class="muted" id="discussion-help" hidden></p>
   <div id="recipe-thread"></div>
   <p id="discussion-fallback" hidden><a id="discussion-link" href="https://github.com/{{ discussions.repo | escape }}/discussions">Find this discussion on GitHub</a></p>
-</section>
-<script src="{{ '/assets/js/day-lab-discussion.js' | relative_url }}" defer></script>
+</div>
+<script src="{{ '/assets/js/day-lab-discussion.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>

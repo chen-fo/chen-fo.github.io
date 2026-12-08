@@ -22,6 +22,8 @@ FEED_PATH = 'assets/data/day-lab-community.json'
 CATEGORY = 'DIC_kwDOUGub1s4DM8m1'
 PUBLIC_KINDS = {'Coffee', 'Tea', 'Matcha', 'Cocoa', 'Blends', 'Cooking', 'Home DIY', 'Gardening'}
 MARKER = re.compile(r'(?:\A|\n)[ \t]*<!-- day-lab:v1 ([A-Za-z0-9_-]+) -->\s*\Z')
+RECIPE_BLOCK = re.compile(r'^<!-- day-lab:recipe-v1\r?\n((?:(?!<!--|--!?>).)*)\r?\n-->[ \t]*\r?$',
+                          re.MULTILINE | re.DOTALL)
 PROJECT = r'([A-Za-z0-9][A-Za-z0-9_-]{0,100})'
 REVIEW_TITLE = re.compile(r'Day Lab review \[' + PROJECT + r'\]')
 THREAD_TITLE = re.compile(r'Day Lab recipe \[' + PROJECT + r'\]')
@@ -38,6 +40,25 @@ def unpack_body(body):
         return review, payload if isinstance(payload, dict) else {}
     except (ValueError, UnicodeError, RecursionError):
         return review, {}
+
+
+def unpack_review(body):
+    # The native editor lets visitors paste the attachment before or after their review.
+    # Its JSON strings escape angle brackets so an HTML comment always ends on its own line.
+    pieces = RECIPE_BLOCK.split(body)
+    if len(pieces) == 1:
+        return unpack_body(body)
+    prose = '\n\n'.join(piece.strip('\r\n') for piece in pieces[::2] if piece.strip())
+    review, legacy_attachment = unpack_body(prose)
+    if len(pieces) != 3 or legacy_attachment:
+        return review, {}
+    try:
+        attachment = json.loads(pieces[1])
+    except (ValueError, RecursionError):
+        return review, {}
+    if not isinstance(attachment, dict) or attachment.get('type') != 'attachment':
+        return review, {}
+    return review, attachment
 
 
 def field(value, maximum, required=True, multiline=False):
@@ -95,7 +116,7 @@ def catalog_names(catalog, excluding=None):
 def public_comment(node):
     if node.get('isMinimized') or node.get('deletedAt'):
         return None
-    body, payload = unpack_body(node['body'])
+    body, payload = unpack_review(node['body'])
     author = node.get('author') or {}
     item = {k: node[k] for k in ('id', 'url', 'createdAt', 'updatedAt')}
     item.update(author=author.get('login', 'ghost'), body=body)

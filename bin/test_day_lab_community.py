@@ -17,6 +17,12 @@ def body(command, review=''):
     return f'{review}\n<!-- day-lab:v1 {encoded} -->'
 
 
+def native_block(payload):
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    text = text.replace('<', r'\u003c').replace('>', r'\u003e')
+    return f'<!-- day-lab:recipe-v1\n{text}\n-->'
+
+
 def issue(number, title, text, author='visitor', **changes):
     return {'id': f'I_{number}', 'number': number, 'title': title, 'body': text,
             'author': {'id': author, 'login': author}, 'state': 'OPEN', 'entries': [],
@@ -41,6 +47,52 @@ class CommunityTests(unittest.TestCase):
 
     def command(self, number, action, **params):
         return issue(number, 'Day Lab catalog', body(dict(type=action, **params)), 'owner-id')
+
+    def test_native_attachment_before_after_or_between_review_paragraphs(self):
+        recipe = dict(self.recipe, name='🍵 手冲', steps='保留 <!-- 备注 --> 和 --!>\n加水。')
+        block = native_block({'type': 'attachment', 'lang': 'zh-CN', 'recipe': recipe})
+        self.assertIn(r'--\u003e', block)
+        for raw, expected in [
+            ('评价。\n\n' + block, '评价。'),
+            (block + '\n\n评价。', '评价。'),
+            ('第一段。\n\n' + block + '\n\n第二段。', '第一段。\n\n第二段。'),
+            (block, ''),
+        ]:
+            with self.subTest(text=expected):
+                node = issue(1, '', raw.replace('\n', '\r\n'))
+                discussion = {'title': 'Day Lab recipe [base-0]', 'number': 2, 'url': node['url'],
+                              'reactions': {'totalCount': 0}, 'entries': [node]}
+                feed = project(('owner-id', [], [discussion]), self.catalog, self.receipts)
+                comment = feed['threads']['base-0']['comments'][0]
+                self.assertEqual(comment['body'], expected)
+                self.assertEqual(comment['recipe'], recipe)
+                self.assertEqual(comment['lang'], 'zh-CN')
+
+    def test_malformed_multiple_and_unrelated_attachment_blocks(self):
+        valid = native_block({'type': 'attachment', 'recipe': self.recipe})
+        broken = '<!-- day-lab:recipe-v1\n{bad json}\n-->'
+        plain = 'Regular text.\n\n<!-- unrelated -->'
+        for number, text in enumerate([
+            plain, broken, valid + '\n\n' + valid,
+            valid + '\n\n' + body({'type': 'attachment', 'recipe': self.recipe}),
+            native_block(['unexpected']), native_block({'type': 'add', 'recipe': self.recipe}),
+            '<!-- day-lab:recipe-v1\nunterminated',
+            valid.replace('"Stir"', '"Bad --> delimiter"'),
+        ], 1):
+            with self.subTest(text=text[:40]):
+                comment = self.sync([issue(number, 'Day Lab review [base-0]', 'Review\n\n' + text)])[0]
+                self.assertNotIn('recipe', comment)
+                self.assertTrue(comment['body'].startswith('Review'))
+                if text == plain:
+                    self.assertEqual(comment['body'], 'Review\n\n' + plain)
+
+    def test_native_marker_cannot_issue_owner_commands(self):
+        marker = native_block({'type': 'add', 'recipe': self.recipe})
+        self.sync([issue(1, 'Day Lab review [base-0]', 'Review\n\n' + marker),
+                   issue(2, 'Day Lab catalog', marker, 'visitor'),
+                   issue(3, 'Day Lab catalog', marker, 'owner-id')])
+        self.assertEqual(len(self.catalog), 1)
+        self.assertNotIn('I_2', self.receipts)
 
     def test_only_original_owner_issues_publish(self):
         forged = self.command(1, 'add', recipe=self.recipe)

@@ -1,55 +1,46 @@
 <details id="day-lab-compose" class="comment-composer" data-issues-url="https://github.com/{{ site.day_lab_discussions.repo | escape }}/issues/new">
-  <summary data-comment-zh="写评论">Write a comment</summary>
-  <form id="day-lab-comment-form">
+  <summary data-comment-zh="附上配方">Attach a recipe</summary>
+  <form id="day-lab-attachment-form">
+    <p class="hint" data-comment-zh="从主配方选一个模板，或从头填写。复制附件后，把它粘贴在评论文字末尾。">Choose a recipe template or start from scratch. Copy the attachment, then paste it at the end of your comment.</p>
     <div class="field">
-      <label for="comment-review" data-comment-zh="你的评价">Your review</label>
-      <textarea id="comment-review" rows="3" maxlength="8000" required></textarea>
+      <label for="comment-template" data-comment-zh="选择模板">Recipe template</label>
+      <select id="comment-template"></select>
+    </div>
+    <div class="formgrid">
+      <div class="field">
+        <label for="comment-name" data-comment-zh="配方名称">Recipe name</label>
+        <input id="comment-name" required maxlength="100">
+      </div>
+      <div class="field">
+        <label for="comment-emoji" data-i18n>Emoji</label>
+        <input id="comment-emoji" maxlength="24" value="🧪">
+      </div>
     </div>
     <div class="field">
-      <label class="comment-toggle">
-        <input id="comment-attach" class="comment-attach" type="checkbox" aria-controls="comment-attachment">
-        <span data-comment-zh="附上我的配方">Attach my recipe</span>
-      </label>
+      <label for="comment-category" data-i18n>Category</label>
+      <select id="comment-category" required></select>
     </div>
-    <fieldset id="comment-attachment" disabled hidden>
-      <legend data-comment-zh="配方附件">Recipe attachment</legend>
-      <div class="field">
-        <label for="comment-template" data-comment-zh="选择模板">Recipe template</label>
-        <select id="comment-template"></select>
-      </div>
-      <div class="formgrid">
-        <div class="field">
-          <label for="comment-name" data-comment-zh="配方名称">Recipe name</label>
-          <input id="comment-name" required maxlength="100">
-        </div>
-        <div class="field">
-          <label for="comment-emoji" data-i18n>Emoji</label>
-          <input id="comment-emoji" maxlength="24" value="🧪">
-        </div>
-      </div>
-      <div class="field">
-        <label for="comment-category" data-i18n>Category</label>
-        <select id="comment-category" required></select>
-      </div>
-      <div class="field">
-        <label for="comment-materials" data-i18n>Materials and amounts</label>
-        <span class="hint" id="comment-material-hint" data-i18n>Enter one item per line. Separate the material and amount with a colon.</span>
-        <textarea id="comment-materials" rows="4" required aria-describedby="comment-material-hint"></textarea>
-      </div>
-      <div class="field">
-        <label for="comment-steps" data-i18n>Method</label>
-        <textarea id="comment-steps" rows="3" maxlength="2500" required></textarea>
-      </div>
-      <div class="field">
-        <label for="comment-notes" data-i18n>Notes</label>
-        <textarea id="comment-notes" rows="2" maxlength="1200"></textarea>
-      </div>
-    </fieldset>
-    <p class="hint" data-comment-zh="下一步会打开 GitHub。保留预填的标题和附件内容，在那里确认发表后，评论就会公开。">Confirm on GitHub to publish your comment. Keep the prefilled title and attachment in the issue.</p>
+    <div class="field">
+      <label for="comment-materials" data-i18n>Materials and amounts</label>
+      <span class="hint" id="comment-material-hint" data-i18n>Enter one item per line. Separate the material and amount with a colon.</span>
+      <textarea id="comment-materials" rows="4" required aria-describedby="comment-material-hint"></textarea>
+    </div>
+    <div class="field">
+      <label for="comment-steps" data-i18n>Method</label>
+      <textarea id="comment-steps" rows="3" maxlength="2500" required></textarea>
+    </div>
+    <div class="field">
+      <label for="comment-notes" data-i18n>Notes</label>
+      <textarea id="comment-notes" rows="2" maxlength="1200"></textarea>
+    </div>
     <div class="buttons form-actions">
-      <button type="submit" class="btn primary" data-comment-zh="在 GitHub 确认发表">Continue to GitHub</button>
+      <button type="submit" class="btn" data-comment-zh="复制配方附件">Copy recipe attachment</button>
     </div>
-    <div class="hint" id="comment-status" role="status"></div>
+    <div class="field" id="comment-manual" hidden>
+      <label for="comment-transfer" data-comment-zh="请手动复制下面的附件，粘贴到评论末尾。">Copy this attachment and paste it at the end of your comment.</label>
+      <textarea id="comment-transfer" rows="4" readonly></textarea>
+    </div>
   </form>
 </details>
-<script src="{{ '/assets/js/day-lab-composer.js' | relative_url }}" defer></script>
+<p id="comment-status" class="hint" role="status" aria-live="polite"></p>
+<script src="{{ '/assets/js/day-lab-composer.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
