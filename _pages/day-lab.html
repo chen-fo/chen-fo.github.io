@@ -10,20 +10,21 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f5ef">
-    <meta name="description" content="{{ page.description | escape }}">
+    <meta name="description" content="{{ page.description | escape }}" data-i18n-content>
     <title>{{ page.title }} | {{ site.first_name }} {{ site.last_name }}</title>
     <link rel="canonical" href="{{ page.url | absolute_url }}">
     <link rel="stylesheet" href="{{ '/assets/css/day-lab.css' | relative_url }}">
+    <script src="{{ '/assets/js/day-lab-locale.js' | relative_url }}" defer></script>
     <noscript><style>.requires-js { display: none !important; }</style></noscript>
   </head>
   <body>
     <header class="site-header">
       <div class="header-inner">
         <a class="site-name" href="{{ '/' | relative_url }}">{{ site.first_name }} {{ site.last_name }}</a>
-        <nav aria-label="Main navigation">
-          <a href="{{ '/' | relative_url }}">about</a>
-          <a href="{{ '/blog/' | relative_url }}">blog</a>
-          <a aria-current="page" href="{{ page.url | relative_url }}">day lab</a>
+        <nav aria-label="Main navigation" data-i18n-aria-label>
+          <a href="{{ '/' | relative_url }}" data-i18n>about</a>
+          <a href="{{ '/blog/' | relative_url }}" data-i18n>blog</a>
+          <a aria-current="page" href="{{ page.url | relative_url }}" data-i18n>day lab</a>
         </nav>
       </div>
     </header>
@@ -31,33 +32,55 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
     <main>
       <div class="intro">
         <div>
-          <h1><span aria-hidden="true">🧪</span> day lab</h1>
-          <p class="muted">A notebook for recipes and everyday DIY. Pick a project, try a different amount or method, and record how it turns out.</p>
+          <div class="intro-heading">
+            <h1><span aria-hidden="true">🧪</span> <span data-i18n>day lab</span></h1>
+            <div class="language-switch requires-js" role="group" aria-label="Language" data-i18n-aria-label>
+              <button type="button" lang="en" data-day-lab-language="en" aria-pressed="true">English</button>
+              <button type="button" lang="zh-CN" data-day-lab-language="zh-CN" aria-pressed="false">中文</button>
+            </div>
+          </div>
+          <p class="muted" data-i18n>A notebook for recipes and everyday DIY. Pick a project, try a different amount or method, and record how it turns out.</p>
         </div>
-        <button class="btn primary requires-js" id="newRecipe" type="button">+ Add project</button>
+        <button class="btn primary requires-js" id="newRecipe" type="button" data-i18n>+ Add project</button>
       </div>
 
       <div class="requires-js">
-        <div id="filters" class="toolbar" role="group" aria-label="Filter projects"></div>
-        <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials">
-        <div id="tiles" class="tiles" role="group" aria-label="Projects"></div>
-        <section id="detail" class="card" tabindex="-1" aria-label="Project details"></section>
+        <div id="filters" class="toolbar" role="group" aria-label="Filter projects" data-i18n-aria-label></div>
+        <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials" data-i18n-placeholder data-i18n-aria-label>
+        <div id="tiles" class="tiles" role="group" aria-label="Projects" data-i18n-aria-label></div>
+        <section id="detail" class="card" tabindex="-1" aria-label="Project details" data-i18n-aria-label></section>
         {% include day-lab-discussion.html %}
       </div>
 
       <noscript>
-        <p class="muted">Enable JavaScript to search projects and record trials.</p>
-        {% for project in site.data.day_lab %}
-        <details class="card">
-          <summary>{{ project.emoji | escape }} {{ project.name | escape }}</summary>
-          <ul>
-            {% for item in project.ingredients %}
-            <li>{{ item[0] | escape }} · {{ item[1] | escape }}</li>
+        {% assign catalog_languages = 'en,zh-CN' | split: ',' %}
+        {% for language in catalog_languages %}
+          <details class="card" lang="{{ language }}"{% if language == 'en' %} open{% endif %}>
+            {% if language == 'en' %}
+              <summary>English recipes</summary>
+              <p class="muted">Enable JavaScript to search projects and record trials.</p>
+            {% else %}
+              <summary>中文配方</summary>
+              <p class="muted">启用 JavaScript 即可搜索项目、记录试验。</p>
+            {% endif %}
+            {% for project in site.data.day_lab %}
+              {% if language == 'zh-CN' %}
+                {% assign recipe = project.zh | default: project %}
+              {% else %}
+                {% assign recipe = project %}
+              {% endif %}
+              <details class="trial">
+                <summary>{{ project.emoji | escape }} {{ recipe.name | escape }}</summary>
+                <ul>
+                  {% for item in recipe.ingredients %}
+                    <li>{{ item[0] | escape }} · {{ item[1] | escape }}</li>
+                  {% endfor %}
+                </ul>
+                <p class="steps">{{ recipe.steps | escape }}</p>
+                {% if recipe.tip %}<p class="muted">{{ recipe.tip | escape }}</p>{% endif %}
+              </details>
             {% endfor %}
-          </ul>
-          <p class="steps">{{ project.steps | escape }}</p>
-          {% if project.tip %}<p class="muted">{{ project.tip | escape }}</p>{% endif %}
-        </details>
+          </details>
         {% endfor %}
       </noscript>
 
@@ -65,21 +88,21 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
 
     <dialog id="editor" aria-labelledby="editorTitle">
       <h2 id="editorTitle">Add project</h2>
-      <p class="muted">Projects and trials you save here stay in this browser.</p>
+      <p class="muted" data-i18n>Projects and trials you save here stay in this browser.</p>
       <form id="recipeForm">
         <div class="formgrid">
           <div class="field">
-            <label for="recipeName">Project name</label>
+            <label for="recipeName" data-i18n>Project name</label>
             <input id="recipeName" required maxlength="100" autocomplete="off">
           </div>
           <div class="field">
-            <label for="recipeEmoji">Emoji</label>
+            <label for="recipeEmoji" data-i18n>Emoji</label>
             <input id="recipeEmoji" maxlength="24" placeholder="🧪">
           </div>
         </div>
         <div class="field">
-          <label for="recipeKind">Category</label>
-          <input id="recipeKind" list="kindOptions" maxlength="60" required placeholder="Choose or enter a category">
+          <label for="recipeKind" data-i18n>Category</label>
+          <input id="recipeKind" list="kindOptions" maxlength="60" required placeholder="Choose or enter a category" data-i18n-placeholder>
           <datalist id="kindOptions">
             <option value="Coffee"></option>
             <option value="Tea"></option>
@@ -92,12 +115,12 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
           </datalist>
         </div>
         <div class="field">
-          <label for="recipeIngredients">Materials and amounts</label>
-          <span id="amountHint" class="hint">Enter one item per line. Separate the material and amount with a colon.</span>
-          <textarea id="recipeIngredients" rows="4" required aria-describedby="amountHint" placeholder="Milk: 150 ml"></textarea>
+          <label for="recipeIngredients" data-i18n>Materials and amounts</label>
+          <span id="amountHint" class="hint" data-i18n>Enter one item per line. Separate the material and amount with a colon.</span>
+          <textarea id="recipeIngredients" rows="4" required aria-describedby="amountHint" placeholder="Milk: 150 ml" data-i18n-placeholder></textarea>
         </div>
         <div class="field">
-          <label for="recipeSteps">Method</label>
+          <label for="recipeSteps" data-i18n>Method</label>
           <textarea id="recipeSteps" rows="3" required></textarea>
         </div>
         <div class="field">
@@ -106,7 +129,7 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
         </div>
         <div class="buttons form-actions">
           <button class="btn primary" type="submit">Save project</button>
-          <button class="btn" type="button" id="close">Cancel</button>
+          <button class="btn" type="button" id="close" data-i18n>Cancel</button>
         </div>
       </form>
     </dialog>
