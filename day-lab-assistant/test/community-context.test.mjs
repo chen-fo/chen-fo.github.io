@@ -63,6 +63,28 @@ test('Chinese and English summaries include recent short comments from the share
   }
 });
 
+test('conversational Chinese retrieves comments by recipe and preserves scope on follow-up', async t => {
+  const read = await reader(t.name);
+  const cocoa = {id: 'base-8', name: 'Light Cocoa', zh: {name: '清爽可可水'}};
+  const note = comment(801, 'where is scotland alice coffee', {projectId: cocoa.id});
+  const other = comment(802, 'I tried oat milk.', {projectId: latte.id});
+  t.mock.method(globalThis, 'fetch', async () => Response.json(projection([note, other])));
+  const first = '清爽可可水下面有人留了什么言';
+  const followup = '你能看到评论区吗';
+  for (const [questions, expected] of [
+    [[first], [note.url]],
+    [[first, followup], [note.url]],
+    [[followup], [note.url, other.url]]
+  ]) {
+    await t.test(questions.join(' → '), async () => {
+      const result = await read({questions, recipes: [cocoa, latte]});
+      assert.equal(result?.status, 'available');
+      assert.deepEqual(result.entries.map(item => item.source).sort(), expected.sort());
+      assert.ok(result.entries.some(item => item.body === note.body));
+    });
+  }
+});
+
 test('English requests find relevant feedback among newer unrelated comments', async t => {
   const read = await reader(t.name);
   const cedar = comment(500, 'My cedar planter retained more moisture with mulch.');

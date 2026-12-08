@@ -12,10 +12,13 @@ const browseComments = /(?:评论区|留言区|评论|留言).{0,6}(?:聊了?什
 const newest = /\b(?:recent|latest|newest|last)\b|最新|最近|刚发|最后/u;
 const commonTerms = new Set('a an what which where when who how why any anyone anybody has have does did do was were been are is the and for not can you me tell show read see about on in of to or at from say says said there this that those these it its they their with below under more else comments comment replies replied reply response responses review reviews feedback public latest recent newest last most community discussion discussions commenter commenters saying number source link links linkback section area list give summarize summary written publicly site day lab recipe recipes some all please new anything someone posted posts post people others users visitors try tried write wrote suggestion suggestions'.split(' '));
 const chineseFillers = /评论区|公共|公开|最近|最新|最新的|刚发|下面|有没有|有什么|说了什么|讲了什么|哪些|有没有人|有人|大家|看看|帮我|什么|这个|那个|这条|那条|这个配方|这款|的评论|评论|留言|回复|评价|反馈|讨论|说过|怎么说|附上|附的|试过|用过|分享|变体|配方|能否|可以|是否|一个|几个|多少条|还有|原文|用户|附带|附件|具体|做法/gu;
+const splitCommentVerb = /留(?:下了?|过|了)?(?:些?什么|哪些|[几哪][条句])?言/gu;
+const commentAccessPhrase = /(?:你\s*)?(?:(?:能(?:够|不能)?|能否|可以|可不可以)\s*)?(?:看[到见]|读到|读取|访问|查到)(?=\s*(?:公开|公共)?(?:评论|留言|回复))/gu;
 
 function lookupQuery(questions) {
+  // Keep colloquial variants such as “留了什么言” in the same intent as “留言”.
   const recent = questions.filter(q => typeof q === 'string' && q.trim()).slice(-3)
-    .map(q => q.trim().toLowerCase());
+    .map(q => q.trim().toLowerCase().replace(splitCommentVerb, '留言'));
   const last = recent.pop() || '';
   const direct = communityQuestion.test(last) || sourceUrls(last).size > 0;
   const refersBack = q => q.length <= 180 && !otherTopics.test(q) &&
@@ -93,7 +96,8 @@ function sourceUrls(query) {
 
 function termsOf(query) {
   const terms = new Set();
-  for (const [part] of query.replace(chineseFillers, ' ').matchAll(/[a-z\d][a-z\d'-]+|\p{Script=Han}+/gu)) {
+  const keywords = query.replace(commentAccessPhrase, ' ').replace(chineseFillers, ' ');
+  for (const [part] of keywords.matchAll(/[a-z\d][a-z\d'-]+|\p{Script=Han}+/gu)) {
     if (/^[a-z\d]/u.test(part)) {
       if (!commonTerms.has(part)) terms.add(part);
     } else {
