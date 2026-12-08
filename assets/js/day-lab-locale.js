@@ -31,6 +31,7 @@
     'Project copied to clipboard.': '项目内容已复制到剪贴板。',
     'Select the text in the project details to copy it manually.': '请选中项目详情中的文字，手动复制。',
     'Contributed by': '配方来自',
+    'The site assistant can quote public comments, replies and attached recipes in its answers.': '网站小助手回答问题时可以引用公开留言、回复和留言附带的配方。',
     'Likes and comments': '点赞与留言',
     'Find this discussion on GitHub': '在 GitHub 上查找这条讨论',
     'Open this discussion on GitHub': '在 GitHub 上查看这条讨论',
