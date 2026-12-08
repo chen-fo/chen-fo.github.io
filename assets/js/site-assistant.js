@@ -28,7 +28,9 @@
   const preferences = look('#site-assistant-preferences');
 
   const sessionKey = 'site-assistant:token:v1';
+  const sharedSessionKey = 'site-account:token:v1';
   const loginKey = 'site-assistant:login:v1';
+  const loginErrorKey = 'site-account:login-error:v1';
   const callbackPrefix = '#day-lab-assistant-auth=';
   const callbackErrorPrefix = '#day-lab-assistant-error=';
   const retainedMessages = 30;
@@ -99,7 +101,9 @@
     ['upstream', 'loginUpstream'],
     ['identity', 'loginIdentity']
   ]);
-  const serverErrors = new Set(['daily_limit', 'site_limit', 'provider_quota', 'provider_busy', 'unavailable', 'unauthorized', 'invalid']);
+  const serverErrors = new Set(['daily_limit', 'site_limit', 'provider_quota', 'provider_busy', 'unavailable', 'unauthorized',
+    'invalid', 'discussion_login', 'discussion_access', 'discussion_pending', 'not_found']);
+  const storedToken = () => get(local, sharedSessionKey) || get(session, sessionKey);
 
   let language = window.dayLabLocale?.language || get(local, 'day-lab-language') ||
     (preview && document.documentElement.lang) || navigator.language;
@@ -108,10 +112,11 @@
   let recent = [];
   let remaining = null;
   let limit = null;
-  let checking = !preview && Boolean(get(session, sessionKey));
+  let checking = !preview && Boolean(storedToken());
   let sending = false;
   let authorizing = false;
   let error = '';
+  let accountError = '';
   let attempt = 0;
   const dayLab = /\/day-lab(?:\/|\.html)?$/.test(location.pathname);
   const zh = () => /^zh\b/i.test(language);
@@ -213,9 +218,15 @@
     if (!data.viewer || typeof data.viewer.login !== 'string' || !data.viewer.login || !bearer) {
       throw new Error('unauthorized');
     }
+    if (viewer && viewer.id !== data.viewer.id) {
+      attempt++;
+      sending = false;
+      input.value = '';
+    }
     viewer = data.viewer;
     token = bearer;
     set(session, sessionKey, token);
+    if (viewer.community && get(local, sharedSessionKey) !== token) set(local, sharedSessionKey, token);
     setAllowance(data);
     const saved = readJSON(local, accountKey());
     recent = Array.isArray(saved?.messages) ? saved.messages.filter(message =>
@@ -225,7 +236,11 @@
     drawMessages();
   }
 
-  function endSession() {
+  function announceAccount() {
+    document.dispatchEvent(new CustomEvent('site-account:change', {detail: {viewer}}));
+  }
+
+  function endSession(failedToken = token) {
     attempt++;
     viewer = null;
     token = '';
@@ -237,15 +252,17 @@
     limit = null;
     sending = false;
     remove(session, sessionKey);
+    if (failedToken && get(local, sharedSessionKey) === failedToken) remove(local, sharedSessionKey);
     drawMessages();
+    announceAccount();
   }
 
-  async function request(path, body, bearer) {
+  async function request(path, body, bearer, method = body ? 'POST' : 'GET') {
     const headers = {Accept: 'application/json'};
     if (body) headers['Content-Type'] = 'application/json';
     if (bearer) headers.Authorization = 'Bearer ' + bearer;
     const response = await fetch(endpoint + path, {
-      method: body ? 'POST' : 'GET', headers, body: body && JSON.stringify(body), cache: 'no-store',
+      method, headers, body: body && JSON.stringify(body), cache: 'no-store',
       signal: AbortSignal.timeout?.(45000)
     });
     const data = await response.json().catch(() => ({}));
@@ -258,8 +275,8 @@
     return data;
   }
 
-  async function login() {
-    if (authorizing) return;
+  async function login({returnHash} = {}) {
+    if (authorizing) return false;
     authorizing = true;
     error = '';
     render();
@@ -268,16 +285,23 @@
         .map(value => value.toString(16).padStart(2, '0')).join('');
       const hashed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
       const challenge = btoa(String.fromCharCode(...new Uint8Array(hashed))).replace(/=+$/u, '').replace(/\+/g, '-').replace(/\//g, '_');
-      set(session, loginKey, JSON.stringify({verifier, returnPath: location.pathname + location.search + location.hash}));
+      const fromCommunity = dayLab && /^#[\w+=/-]{1,145}$/.test(returnHash || '');
+      set(session, loginKey, JSON.stringify({
+        verifier, returnPath: location.pathname + location.search + (fromCommunity ? returnHash : location.hash),
+        openAssistant: !fromCommunity
+      }));
       if (!get(session, loginKey)) throw new Error('browserStorage');
       const url = new URL(endpoint + '/auth/github');
       url.searchParams.set('challenge', challenge);
       url.searchParams.set('lang', zh() ? 'zh-CN' : 'en');
+      if (fromCommunity) url.searchParams.set('community', '1');
       location.assign(url.href);
+      return true;
     } catch (failure) {
       error = failure.message === 'browserStorage' ? 'browserStorage' : 'loginFailed';
       authorizing = false;
       render();
+      return false;
     }
   }
 
@@ -294,14 +318,18 @@
 
   async function restoreSession() {
     const callback = consumeLogin();
-    const existing = get(session, sessionKey);
+    const existing = storedToken();
+    const rememberedError = get(session, loginErrorKey);
+    remove(session, loginErrorKey);
+    if (Object.hasOwn(labels, rememberedError)) accountError = rememberedError;
     if (!callback && !existing) return;
-    let returningToPage = false;
+    const pending = callback?.pending;
+    const openAssistant = pending?.openAssistant !== false;
     checking = true;
     render();
     try {
       if (callback) {
-        const {code, pending} = callback;
+        const {code} = callback;
         if (!code) throw new Error(callback.error || 'loginFailed');
         if (typeof pending?.verifier !== 'string' || !pending.verifier) throw new Error('loginTab');
         try {
@@ -310,29 +338,48 @@
         } catch {
           throw new Error('loginExchange');
         }
-        const target = new URL(pending.returnPath || '/', location.origin);
-        if (target.origin === location.origin && target.pathname + target.search !== location.pathname + location.search) {
-          set(session, 'site-assistant:open:v1', '1');
-          location.replace(target.href);
-          returningToPage = true;
-        } else if (target.origin === location.origin && target.hash && !target.hash.startsWith(callbackPrefix)) {
-          history.replaceState(history.state, '', target.pathname + target.search + target.hash);
-        }
       } else {
         acceptSession(await request('/session', null, existing), existing);
       }
     } catch (failure) {
-      if (callback || failure.message === 'unauthorized') endSession();
+      if (!callback && failure.message === 'unauthorized') endSession(existing);
       error = callback
         ? (Object.hasOwn(labels, failure.message) ? failure.message : 'loginFailed')
         : (failure.message === 'unauthorized' ? 'unauthorized' : 'unavailable');
-    } finally {
-      checking = false;
-      render();
-      if (!returningToPage && (callback || get(session, 'site-assistant:open:v1'))) {
-        remove(session, 'site-assistant:open:v1');
-        open();
+      if (callback && !openAssistant) accountError = error;
+    }
+    checking = false;
+    if (pending?.returnPath?.startsWith('/') && !pending.returnPath.startsWith('//')) {
+      const target = new URL(pending.returnPath, location.origin);
+      if (target.origin === location.origin && target.pathname + target.search !== location.pathname + location.search) {
+        if (openAssistant) set(session, 'site-assistant:open:v1', '1');
+        if (error) set(session, loginErrorKey, error);
+        location.replace(target.href);
+        return;
       }
+      if (target.origin === location.origin && target.hash && !target.hash.startsWith(callbackPrefix)) {
+        history.replaceState(history.state, '', target.pathname + target.search + target.hash);
+      }
+    }
+    if (rememberedError && !error && Object.hasOwn(labels, rememberedError)) error = rememberedError;
+    render();
+    announceAccount();
+    if ((callback && openAssistant) || get(session, 'site-assistant:open:v1')) {
+      remove(session, 'site-assistant:open:v1');
+      open();
+    }
+  }
+
+  async function accountRequest(path, {method = 'GET', body} = {}) {
+    const bearer = token;
+    try {
+      return await request(path, body, bearer, method);
+    } catch (failure) {
+      if (failure.message === 'unauthorized' && bearer && bearer === token) {
+        endSession();
+        render();
+      }
+      throw failure;
     }
   }
 
@@ -405,8 +452,9 @@
   input.addEventListener('keydown', event => {
     if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing) form.requestSubmit();
   });
-  signin.addEventListener('click', login);
+  signin.addEventListener('click', () => login());
   signout.addEventListener('click', () => {
+    if (viewer?.community) request('/auth/logout', undefined, token, 'POST').catch(() => {});
     endSession();
     error = '';
     render();
@@ -429,5 +477,35 @@
   });
   panel.hidden = false;
   render();
-  if (!preview) restoreSession();
+  if (!preview) {
+    const account = {
+      get viewer() { return viewer; },
+      get error() { return accountError ? t(accountError) : ''; },
+      ready: restoreSession(),
+      login,
+      request: accountRequest
+    };
+    window.siteAccount = account;
+    document.dispatchEvent(new CustomEvent('site-account:ready', {detail: {account}}));
+    window.addEventListener('storage', async event => {
+      if (event.key !== sharedSessionKey || event.newValue === token) return;
+      if (!event.newValue) {
+        endSession();
+        render();
+        return;
+      }
+      try {
+        const data = await request('/session', null, event.newValue);
+        if (get(local, sharedSessionKey) !== event.newValue) return;
+        acceptSession(data, event.newValue);
+        announceAccount();
+        render();
+      } catch (failure) {
+        if (failure.message === 'unauthorized' && get(local, sharedSessionKey) === event.newValue) {
+          endSession(event.newValue);
+          render();
+        }
+      }
+    });
+  }
 })();

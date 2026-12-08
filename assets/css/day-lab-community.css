@@ -56,6 +56,16 @@
   border: 1px solid #cdd6c9; border-radius: 10px; padding: 10px 12px; font: inherit;
 }
 #day-lab-compose textarea { resize: vertical; }
+.day-lab-post-form { margin-block: 12px; }
+.day-lab-post-form label { display: block; margin-bottom: 4px; font-weight: 650; }
+.day-lab-post-actions, .day-lab-post-attachment {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block-start: 8px;
+}
+.day-lab-post-attachment { justify-content: space-between; border-radius: 10px; padding: 6px 10px; background: var(--tint); }
+.day-lab-post-attachment span { overflow-wrap: anywhere; }
+.day-lab-post-status:not(:empty), #day-lab-like-status:not(:empty), .day-lab-reaction { margin-block-start: 8px; }
+.day-lab-post-status:empty, #day-lab-like-status:empty, .day-lab-account-name:empty { display: none; }
+.day-lab-account-name { font-size: .85rem; color: var(--muted); }
 @media (pointer: coarse) {
   .comment-attachment { min-height: 44px; align-items: center; }
   .comment-reply { min-height: 44px; }

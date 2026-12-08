@@ -1,5 +1,6 @@
 {% assign community_repo = site.day_lab_discussions.repo %}
 <section id="day-lab-community" class="card" aria-labelledby="community-title"
+         {% if site.day_lab_unified_auth %}data-unified-auth{% endif %}
          data-repo="{{ community_repo | escape }}"
          data-feed="https://raw.githubusercontent.com/{{ community_repo | escape }}/day-lab-community/assets/data/day-lab-community.json">
   <h2 id="community-title">Community comments</h2>
@@ -25,7 +26,19 @@
     <button type="button" class="btn" id="day-lab-reply-close" autofocus>Close</button>
   </div>
   <blockquote id="day-lab-reply-context"></blockquote>
+  {% if site.day_lab_unified_auth %}
+  <form id="day-lab-reply-thread" class="day-lab-post-form">
+    <label for="day-lab-reply-body" data-i18n>Write a public reply</label>
+    <textarea id="day-lab-reply-body" rows="4" maxlength="4000" required></textarea>
+    <div class="buttons day-lab-post-actions">
+      <button class="btn primary" type="submit" hidden data-i18n>Post reply</button>
+      <button class="btn day-lab-sign-in" type="button" hidden data-i18n>Sign in with GitHub</button>
+    </div>
+    <p class="hint day-lab-post-status" role="status"></p>
+  </form>
+  {% else %}
   <div id="day-lab-reply-thread"></div>
+  {% endif %}
   <p id="day-lab-reply-fallback" class="muted" role="status" hidden></p>
   <p id="day-lab-reply-status" class="muted" role="status"></p>
 </dialog>

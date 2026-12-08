@@ -20,6 +20,8 @@
   let projectId = null;
   let community = {number: null, comments: []};
   let commentsSnapshot = '[]';
+  let visibleComments = [];
+  const postedComments = new Map();
   let renderedSnapshot = null;
   let renderedLanguage = null;
   let loaded = false;
@@ -70,7 +72,7 @@
 
   function awaitingComments() {
     if (!loaded && !failed) return false;
-    if (pendingReplyCounts.size) return true;
+    if (pendingReplyCounts.size || postedComments.size) return true;
     if (!nativeCount) return false;
     if (nativeCount.count && community.number !== nativeCount.number) return true;
     // Only comments and replies from the shared Discussion count towards its giscus total.
@@ -137,7 +139,7 @@
     if (recipe.tip) content.append(element('h3', locale.text('Notes')), element('p', recipe.tip));
     const collected = catalog.find(project => project.source?.commentId === openedComment.id);
     const adopt = byId('community-adopt');
-    adopt.hidden = !isManaging() || Boolean(collected);
+    adopt.hidden = !isManaging() || Boolean(collected) || postedComments.has(openedComment.id);
     adopt.querySelector('label').textContent = label('Name in the main list', '主列表中的名称');
     adopt.querySelector('button').textContent = label('Collect this recipe', '收录到主列表');
     if (collected) {
@@ -284,7 +286,7 @@
     byId('catalog-tools').hidden = !isManaging();
     byId('catalog-add').textContent = label('Add to main list', '新增主配方');
     byId('catalog-edit').textContent = label('Edit this recipe', '编辑本配方');
-    const comments = community.comments;
+    const comments = visibleComments;
     // Metadata can arrive between pressing a reply button and releasing it.
     if (commentsSnapshot !== renderedSnapshot || locale.language !== renderedLanguage) {
       renderThreads(comments);
@@ -352,6 +354,21 @@
     }
   }
 
+  function updateVisibleComments() {
+    visibleComments = community.comments;
+    if (postedComments.size) {
+      const now = Date.now();
+      const synced = new Set(community.comments.map(comment => comment.id));
+      for (const [id, draft] of postedComments) {
+        if (synced.has(id) || draft.expires <= now) postedComments.delete(id);
+      }
+      const posted = [...postedComments.values()].map(entry => entry.comment);
+      visibleComments = [...community.comments, ...posted].sort((a, b) =>
+        a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+    }
+    commentsSnapshot = JSON.stringify(visibleComments);
+  }
+
   function settleReplyCount(id, projected) {
     const expectation = pendingReplyCounts.get(id);
     pendingReplyCounts.delete(id);
@@ -375,7 +392,7 @@
         const fetchAPI = () => fetchCommunity(api, {Accept: 'application/vnd.github.raw+json'});
         // After a post, GitHub's Contents API can already see a commit still missing on the raw-file CDN.
         community = bypassCache ? await fetchAPI().catch(fetchRaw) : await fetchRaw().catch(fetchAPI);
-        commentsSnapshot = JSON.stringify(community.comments);
+        updateVisibleComments();
         loaded = true;
         failed = false;
         const visibleIds = new Set(community.comments.map(comment => comment.id));
@@ -529,6 +546,16 @@
     if (login === viewer) return;
     viewer = login;
     render();
+  });
+  if (panel.hasAttribute('data-unified-auth')) document.addEventListener('day-lab:comment-posted', event => {
+    const comment = event.detail;
+    if (!comment?.id || !comment.createdAt) return;
+    postedComments.set(comment.id, {comment, expires: Date.now() + 5 * 60 * 1000});
+    updateVisibleComments();
+    cancelSync();
+    syncAttempt = 0;
+    render();
+    refresh(true);
   });
   document.addEventListener('day-lab:select', event => {
     projectId = event.detail.projectId;

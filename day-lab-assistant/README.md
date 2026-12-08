@@ -18,6 +18,14 @@ For questions about community feedback, the Worker reads the public comment feed
 
 [Cloudflare D1 setup](https://developers.cloudflare.com/d1/get-started/) · [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) · [GitHub OAuth](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) · [Highland API quick start](https://highland-api-doc.apifox.cn/8351085m0)
 
+## Shared Day Lab sign-in
+
+The public Fanke Chen Day Lab GitHub App is installed only on `chen-fo/chen-fo.github.io`. It has Discussions read/write and GitHub’s mandatory read-only Metadata permission. Its authorization callback uses the same Worker URL as the original assistant. The Worker needs `GITHUB_APP_CLIENT_ID` and the Cloudflare secrets `GITHUB_APP_CLIENT_SECRET` and `GITHUB_APP_PRIVATE_KEY`. Apply `schema.sql` to D1 before enabling this mode.
+
+Set `SITE_DISCUSSIONS_ENABLED` to `true` in the Worker and `day_lab_unified_auth` to `true` in Jekyll. The value `preview` accepts explicit Day Lab sign-ins before making the GitHub App the default. Set the Jekyll setting to `false` to load the legacy giscus controls, and the Worker value to `false` to restore the original sign-in flow.
+
+The browser shares the website’s expiring session across tabs. The Worker stores the associated GitHub token encrypted in D1. Comments, replies, and reactions use existing GitHub discussions and the visitor’s GitHub identity. An installation token is scoped to this repository for reading public totals and creating missing Day Lab discussions.
+
 ## Conversations and limits
 
 The browser holds recent conversation turns and preferences for each signed-in account. A chat request sends a bounded window of recent turns and that account’s preferences to Highland along with public site context. D1 stores sign-in exchange and quota records.

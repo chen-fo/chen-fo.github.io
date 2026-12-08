@@ -1,4 +1,5 @@
 import {loadSiteContext} from './site-context.mjs';
+import {DiscussionError, discussionReaction, postDiscussionComment} from './discussions.mjs';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {fatal: true});
@@ -9,6 +10,8 @@ const shanghaiDate = new Intl.DateTimeFormat('en-CA', {
 const proofPattern = /^[A-Za-z0-9_-]{43}$/;
 const idPattern = /^[1-9][0-9]{0,19}$/;
 const loginPattern = /^[A-Za-z0-9-]{1,39}$/;
+const siteRepositoryId = '1349229526';
+const maxSessionAge = 8 * 3600;
 const quotaCodes = new Set(['insufficient_quota', 'insufficient_user_quota', 'insufficient_token_quota',
   'billing_hard_limit_reached', 'billing_not_active', 'insufficient_balance', 'token_quota_exceeded']);
 const githubSignInErrors = new Map([
@@ -161,17 +164,64 @@ function fetchGitHub(url, options = {}) {
   });
 }
 
+function discussionsEnabled(env) {
+  return ['preview', 'true'].includes(env.SITE_DISCUSSIONS_ENABLED);
+}
+
+function githubAppLogin(env, requested) {
+  return env.SITE_DISCUSSIONS_ENABLED === 'true' || (discussionsEnabled(env) && requested);
+}
+
+async function userTokenCipher(env, githubId, iv) {
+  const material = fromBase64url(await sign(env, 'github-user-token-v1'));
+  const key = await crypto.subtle.importKey('raw', material, 'AES-GCM', false, ['encrypt', 'decrypt']);
+  return {key, settings: {name: 'AES-GCM', iv, additionalData: encoder.encode(githubId + ':' + env.GITHUB_APP_CLIENT_ID)}};
+}
+
+async function savePendingGithubToken(env, identity, nonce, credentials) {
+  if (!credentials.access_token.startsWith('ghu_') || credentials.access_token.length > 512 ||
+      !Number.isSafeInteger(credentials.expires_in) || credentials.expires_in <= 120) throw unauthorized();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const {key, settings} = await userTokenCipher(env, identity.id, iv);
+  const encrypted = await crypto.subtle.encrypt(settings, key, encoder.encode(credentials.access_token));
+  const secret = base64url(iv) + '.' + base64url(new Uint8Array(encrypted));
+  const now = seconds();
+  await env.DB.prepare('INSERT INTO github_sessions VALUES (?, ?, ?, ?, ?)')
+    .bind(nonce, identity.id, secret, now + 120, now + Math.min(maxSessionAge, credentials.expires_in)).run();
+}
+
+async function discussionSession(request, env, settings, allowGuest) {
+  if (!discussionsEnabled(env)) throw new RequestError('discussion_access', 403);
+  if (allowGuest && !request.headers.has('authorization')) return {};
+  const {identity, row} = await authenticated(request, env, settings);
+  if (!row) {
+    if (allowGuest) return {};
+    throw new RequestError('discussion_login', 403);
+  }
+  try {
+    const [iv, secret] = row.encrypted_token.split('.');
+    const cipher = await userTokenCipher(env, identity.id, fromBase64url(iv));
+    const token = await crypto.subtle.decrypt(cipher.settings, cipher.key, fromBase64url(secret));
+    return {identity, userToken: decoder.decode(token)};
+  } catch {
+    throw unauthorized();
+  }
+}
+
 async function beginLogin(url, env, settings) {
   const challenge = url.searchParams.get('challenge');
-  if (!proofPattern.test(challenge ?? '') || !env.GITHUB_CLIENT_ID) return oauthResult(settings.origin);
+  const app = githubAppLogin(env, url.searchParams.get('community') === '1');
+  const clientId = app ? env.GITHUB_APP_CLIENT_ID : env.GITHUB_CLIENT_ID;
+  if (!proofPattern.test(challenge ?? '') || !clientId) return oauthResult(settings.origin);
   const callback = url.origin + '/auth/github/callback';
-  const state = await signedToken(env, 'github-state', {challenge, callback, nonce: crypto.randomUUID()}, 600);
+  const state = await signedToken(env, 'github-state', {challenge, callback, nonce: crypto.randomUUID(), app}, 600);
   const githubVerifier = await sign(env, 'github-pkce.' + state);
   const authorize = new URL('https://github.com/login/oauth/authorize');
   authorize.search = new URLSearchParams({
-    client_id: env.GITHUB_CLIENT_ID, redirect_uri: callback, state,
+    client_id: clientId, redirect_uri: callback, state,
     code_challenge: await proof(githubVerifier), code_challenge_method: 'S256'
   }).toString();
+  if (app) authorize.searchParams.set('scope', 'offline_access');
   return redirect(authorize.href);
 }
 
@@ -183,14 +233,18 @@ async function endLogin(url, env, settings) {
     const code = url.searchParams.get('code');
     if (url.searchParams.get('error') === 'access_denied') return oauthResult(settings.origin, null, 'cancelled');
     if (!code || !request || request.callback !== url.origin + url.pathname) return oauthResult(settings.origin);
-    const clientSecret = env.GITHUB_CLIENT_SECRET?.trim();
-    if (!env.GITHUB_CLIENT_ID || !clientSecret) return oauthResult(settings.origin, null, 'credentials');
+    if (request.app && !discussionsEnabled(env)) return oauthResult(settings.origin, null, 'credentials');
+    const clientId = request.app ? env.GITHUB_APP_CLIENT_ID : env.GITHUB_CLIENT_ID;
+    const clientSecret = (request.app ? env.GITHUB_APP_CLIENT_SECRET : env.GITHUB_CLIENT_SECRET)?.trim();
+    if (!clientId || !clientSecret) return oauthResult(settings.origin, null, 'credentials');
+    const params = new URLSearchParams({
+      client_id: clientId, client_secret: clientSecret, code,
+      redirect_uri: request.callback, code_verifier: await sign(env, 'github-pkce.' + state)
+    });
+    if (request.app) params.set('repository_id', siteRepositoryId);
     const tokenResponse = await fetchGitHub('https://github.com/login/oauth/access_token', {
       method: 'POST', headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-      body: new URLSearchParams({
-        client_id: env.GITHUB_CLIENT_ID, client_secret: clientSecret, code,
-        redirect_uri: request.callback, code_verifier: await sign(env, 'github-pkce.' + state)
-      })
+      body: params
     });
     const credentials = await tokenResponse.json().catch(() => null);
     if (!tokenResponse.ok || typeof credentials?.access_token !== 'string' || !credentials.access_token) {
@@ -211,8 +265,10 @@ async function endLogin(url, env, settings) {
     const account = await profileResponse.json();
     const identity = {id: String(account?.id), login: account?.login};
     if (!validIdentity(identity)) return oauthResult(settings.origin, null, phase);
+    const nonce = crypto.randomUUID();
+    if (request.app) await savePendingGithubToken(env, identity, nonce, credentials);
     const ticket = await signedToken(env, 'exchange', {
-      ...identity, challenge: request.challenge, nonce: crypto.randomUUID()
+      ...identity, challenge: request.challenge, nonce, app: Boolean(request.app)
     }, 120);
     return oauthResult(settings.origin, ticket);
   } catch (error) {
@@ -222,7 +278,7 @@ async function endLogin(url, env, settings) {
 }
 
 function viewerFor(settings, identity) {
-  return {id: identity.id, login: identity.login, owner: identity.id === settings.owner};
+  return {id: identity.id, login: identity.login, owner: identity.id === settings.owner, community: Boolean(identity.sessionId)};
 }
 
 async function allowance(env, settings, viewer, day = shanghaiDate.format(Date.now())) {
@@ -237,11 +293,24 @@ async function exchange(request, env, settings) {
   if (typeof verifier !== 'string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) throw invalid();
   const ticket = await readToken(env, 'exchange', code);
   if (!validIdentity(ticket) || ticket.challenge !== await proof(verifier)) throw unauthorized();
-  const redeemed = await env.DB.prepare('INSERT INTO redeemed_codes VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING nonce')
-    .bind(ticket.nonce, ticket.exp).first();
-  if (!redeemed) throw unauthorized();
-  const viewer = viewerFor(settings, ticket);
-  const token = await signedToken(env, 'session', {id: viewer.id, login: viewer.login}, 8 * 3600);
+  const identity = {id: ticket.id, login: ticket.login};
+  let lifetime = maxSessionAge;
+  if (ticket.app) {
+    if (!discussionsEnabled(env)) throw unauthorized();
+    const sessionId = crypto.randomUUID();
+    const redeemed = await env.DB.prepare(
+      'UPDATE github_sessions SET id = ?, expires_at = token_expires_at WHERE id = ? AND github_id = ? AND expires_at > ? RETURNING expires_at'
+    ).bind(sessionId, ticket.nonce, ticket.id, seconds()).first();
+    if (!redeemed) throw unauthorized();
+    identity.sessionId = sessionId;
+    lifetime = redeemed.expires_at - seconds();
+  } else {
+    const redeemed = await env.DB.prepare('INSERT INTO redeemed_codes VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING nonce')
+      .bind(ticket.nonce, ticket.exp).first();
+    if (!redeemed) throw unauthorized();
+  }
+  const viewer = viewerFor(settings, identity);
+  const token = await signedToken(env, 'session', identity, lifetime);
   return json(settings.origin, {viewer, token, ...await allowance(env, settings, viewer)});
 }
 
@@ -249,7 +318,15 @@ async function authenticated(request, env, settings) {
   const auth = request.headers.get('authorization');
   const identity = auth?.startsWith('Bearer ') ? await readToken(env, 'session', auth.slice(7)) : null;
   if (!validIdentity(identity)) throw unauthorized();
-  return viewerFor(settings, identity);
+  let row;
+  if (identity.sessionId) {
+    row = await env.DB.prepare('SELECT encrypted_token FROM github_sessions WHERE id = ? AND github_id = ? AND expires_at > ?')
+      .bind(identity.sessionId, identity.id, seconds()).first();
+    if (!row) throw unauthorized();
+  }
+  const viewer = viewerFor(settings, identity);
+  viewer.community &&= discussionsEnabled(env);
+  return {viewer, identity, row};
 }
 
 function readChat({messages, recipeId, pagePath, language, preferences}) {
@@ -396,6 +473,31 @@ async function chat(request, env, settings, viewer) {
   return json(settings.origin, {answer: result.answer, ...available});
 }
 
+async function dayLabOperation(request, url, env, settings) {
+  const readingReaction = url.pathname === '/day-lab/reaction' && request.method === 'GET';
+  const {identity, userToken} = await discussionSession(request, env, settings, readingReaction);
+  try {
+    if (request.method === 'POST' && url.pathname === '/day-lab/comment') {
+      return json(settings.origin, await postDiscussionComment(env, userToken, await bodyJson(request, 65536)));
+    }
+    if (readingReaction) {
+      return json(settings.origin, await discussionReaction(env, userToken || null, url.searchParams.get('recipeId')));
+    }
+    if (url.pathname === '/day-lab/reaction' && request.method === 'POST') {
+      const {recipeId, liked} = await bodyJson(request, 4096);
+      if (typeof liked !== 'boolean') throw invalid();
+      return json(settings.origin, await discussionReaction(env, userToken, recipeId, liked));
+    }
+    throw invalid();
+  } catch (error) {
+    if (!(error instanceof DiscussionError)) throw error;
+    if (error.status === 401 && identity) {
+      await env.DB.prepare('DELETE FROM github_sessions WHERE id = ?').bind(identity.sessionId).run();
+    }
+    return json(settings.origin, {error: error.code}, error.status);
+  }
+}
+
 async function handle(request, env) {
   const url = new URL(request.url);
   const settings = config(env);
@@ -410,12 +512,23 @@ async function handle(request, env) {
       'Access-Control-Max-Age': '600'
     }});
     if (request.method === 'POST' && url.pathname === '/auth/exchange') return await exchange(request, env, settings);
+    if (request.method === 'POST' && url.pathname === '/auth/logout') {
+      const {identity} = await authenticated(request, env, settings);
+      if (identity.sessionId) {
+        await env.DB.prepare('DELETE FROM github_sessions WHERE id = ?').bind(identity.sessionId).run();
+      }
+      return json(settings.origin, {signedOut: true});
+    }
     if (request.method === 'GET' && url.pathname === '/session') {
-      const viewer = await authenticated(request, env, settings);
+      const {viewer} = await authenticated(request, env, settings);
       return json(settings.origin, {viewer, ...await allowance(env, settings, viewer)});
     }
     if (request.method === 'POST' && url.pathname === '/chat') {
-      return await chat(request, env, settings, await authenticated(request, env, settings));
+      const {viewer} = await authenticated(request, env, settings);
+      return await chat(request, env, settings, viewer);
+    }
+    if (url.pathname === '/day-lab/comment' || url.pathname === '/day-lab/reaction') {
+      return await dayLabOperation(request, url, env, settings);
     }
     return json(settings.origin, {error: 'invalid'}, 404);
   } catch (error) {
@@ -439,7 +552,9 @@ export default {
     const oldDay = shanghaiDate.format(Date.now() - 7 * dayLength);
     await env.DB.batch([
       env.DB.prepare('DELETE FROM visitor_usage WHERE day < ?').bind(oldDay),
-      env.DB.prepare('DELETE FROM redeemed_codes WHERE expires_at <= ?').bind(seconds())
+      env.DB.prepare('DELETE FROM redeemed_codes WHERE expires_at <= ?').bind(seconds()),
+      env.DB.prepare('DELETE FROM github_sessions WHERE expires_at <= ?').bind(seconds()),
+      env.DB.prepare('DELETE FROM day_lab_discussion_creation WHERE expires_at <= ?').bind(seconds())
     ]);
   }
 };

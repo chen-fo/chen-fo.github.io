@@ -12,10 +12,14 @@
   </div>
 </details>
 <p id="mention-status" class="hint" role="status"></p>
-<details id="day-lab-compose" class="comment-composer" data-issues-url="https://github.com/{{ site.day_lab_discussions.repo | escape }}/issues/new">
+<details id="day-lab-compose" class="comment-composer" data-issues-url="https://github.com/{{ site.day_lab_discussions.repo | escape }}/issues/new" {% if site.day_lab_unified_auth %}data-unified-auth{% endif %}>
   <summary data-comment-zh="附上配方">Attach a recipe</summary>
   <form id="day-lab-attachment-form">
+    {% if site.day_lab_unified_auth %}
+    <p class="hint" data-comment-zh="从主配方选一个模板，或从头填写。配方会随留言一起发表。">Choose a recipe template or start from scratch. The recipe will be posted with your comment.</p>
+    {% else %}
     <p class="hint" data-comment-zh="从主配方选一个模板，或从头填写。复制附件后，把它粘贴在评论文字末尾。">Choose a recipe template or start from scratch. Copy the attachment, then paste it at the end of your comment.</p>
+    {% endif %}
     <div class="field">
       <label for="comment-template" data-comment-zh="选择模板">Recipe template</label>
       <select id="comment-template"></select>
@@ -48,7 +52,11 @@
       <textarea id="comment-notes" rows="2" maxlength="1200"></textarea>
     </div>
     <div class="buttons form-actions">
+      {% if site.day_lab_unified_auth %}
+      <button type="submit" class="btn" data-comment-zh="添加到留言">Attach to comment</button>
+      {% else %}
       <button type="submit" class="btn" data-comment-zh="复制配方附件">Copy recipe attachment</button>
+      {% endif %}
     </div>
     <div class="field" id="comment-manual" hidden>
       <label for="comment-transfer" data-comment-zh="请手动复制下面的附件，粘贴到评论末尾。">Copy this attachment and paste it at the end of your comment.</label>

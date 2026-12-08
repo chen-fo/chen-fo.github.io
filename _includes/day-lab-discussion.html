@@ -7,7 +7,28 @@
          data-category="{{ discussions.category | escape }}"
          data-category-id="{{ discussions.category_id | escape }}">
   <p class="muted" id="discussion-help" hidden></p>
+  {% if site.day_lab_unified_auth %}
+  <form id="recipe-thread" class="day-lab-post-form">
+    <label for="day-lab-comment-body" data-i18n>Write a public comment</label>
+    <textarea id="day-lab-comment-body" rows="4" maxlength="4000"></textarea>
+    <div id="day-lab-attachment-summary" class="day-lab-post-attachment" hidden>
+      <span id="day-lab-attached-name"></span>
+      <button id="day-lab-attachment-remove" class="btn" type="button" data-i18n>Remove attachment</button>
+    </div>
+    <div class="buttons day-lab-post-actions">
+      <button class="btn primary" type="submit" hidden data-i18n>Post comment</button>
+      <button class="btn day-lab-sign-in" type="button" hidden data-i18n>Sign in with GitHub</button>
+      <span class="day-lab-account-name"></span>
+    </div>
+    <p class="hint day-lab-post-status" role="status"></p>
+  </form>
+  {% else %}
   <div id="recipe-thread"></div>
+  {% endif %}
   <p id="discussion-fallback" hidden><a id="discussion-link" href="https://github.com/{{ discussions.repo | escape }}/discussions">Find this discussion on GitHub</a></p>
 </div>
+{% if site.day_lab_unified_auth %}
+<script src="{{ '/assets/js/day-lab-authenticated.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+{% else %}
 <script src="{{ '/assets/js/day-lab-discussion.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+{% endif %}

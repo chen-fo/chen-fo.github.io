@@ -53,7 +53,14 @@ description: A notebook for recipes and everyday DIY projects. Keep track of mat
           <div id="recipe-body"></div>
           <details id="recipe-likes">
             <summary>👍 <span data-i18n>Like this recipe</span><span id="recipe-like-count"></span></summary>
+            {% if site.day_lab_unified_auth %}
+            <div id="recipe-like-widget" class="day-lab-reaction">
+              <button id="day-lab-like-button" class="btn" type="button" aria-pressed="false" hidden></button>
+              <p class="hint" id="day-lab-like-status" role="status"></p>
+            </div>
+            {% else %}
             <div id="recipe-like-widget"></div>
+            {% endif %}
             <a id="recipe-like-fallback" hidden data-i18n>Open recipe reactions</a>
           </details>
         </section>
