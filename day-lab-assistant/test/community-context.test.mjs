@@ -104,9 +104,30 @@ test('English requests find relevant feedback among newer unrelated comments', a
 test('unrelated questions skip retrieval and do not inherit public comments from an earlier topic', async t => {
   const read = await reader(t.name);
   const fetch = t.mock.method(globalThis, 'fetch', () => { throw Error('Unexpected public feed request'); });
-  const result = await read({questions: ['What do the Day Lab comments say?', 'Which papers has Fanke published?']});
-  assert.equal(result, null);
+  for (const question of [
+    'Which papers has Fanke published?',
+    '陈凡可是谁',
+    '谁是陈凡可？他在哪？',
+    'Who is Chen Fanke?',
+    'Who is Yifeng Zeng?',
+  ]) {
+    const result = await read({questions: ['What do the Day Lab comments say?', question]});
+    assert.equal(result, null, question);
+  }
   assert.equal(fetch.mock.callCount(), 0);
+});
+
+test('comment author follow-ups preserve reply context and explicit owner comment searches still work', async t => {
+  const read = await reader(t.name);
+  const ownerComment = comment(103, '这里有陈凡可的建议。');
+  t.mock.method(globalThis, 'fetch', async () => Response.json(projection([root, reply, ownerComment])));
+  for (const question of ['这是谁说的？', '谁说的？', 'Who wrote?']) {
+    const result = await read({questions: ['拿铁的留言说了什么？', question], recipes: [latte]});
+    assert.ok(result.entries.some(entry => entry.source === root.url), question);
+    assert.ok(!result.entries.some(entry => entry.source === ownerComment.url), question);
+  }
+  const explicitComments = await read({questions: ['评论里有人提到陈凡可吗？'], recipes: [latte]});
+  assert.ok(explicitComments.entries.some(entry => entry.source === ownerComment.url));
 });
 
 test('an empty public feed is distinct from an unavailable or malformed feed', async t => {
@@ -241,4 +262,32 @@ test('the chat route sends public evidence as data and keeps each account’s tu
       assert.equal(result, `${text} [${label}](${cited.url})`);
     });
   }
+
+  await t.test('retrieved links are only included when the answer cites them', async () => {
+    const text = '留言里没有提到红茶。';
+    modelAnswer = messages => {
+      const {publicDayLabComments} = JSON.parse(messages.at(-1).content);
+      assert.ok(publicDayLabComments.entries.some(entry => entry.source === root.url));
+      return text;
+    };
+    const result = await ask('22', [{role: 'user', content: '拿铁的评论里有人试过红茶吗？'}], 'zh-CN');
+    assert.equal(result, text);
+  });
+
+  await t.test('an owner biography question after a comment does not receive fresh comment references', async () => {
+    const question = '陈凡可是谁';
+    const text = '陈凡可是这个网站的站主。';
+    modelAnswer = messages => {
+      assert.equal(messages.at(-1).content, question);
+      assert.match(messages[0].content, /Public biography/);
+      assert.ok(!messages[0].content.includes('publicDayLabComments'));
+      return text;
+    };
+    const result = await ask('11', [
+      {role: 'user', content: '拿铁的评论里有人试过燕麦奶吗？'},
+      {role: 'assistant', content: answer},
+      {role: 'user', content: question},
+    ], 'zh-CN');
+    assert.equal(result, text);
+  });
 });

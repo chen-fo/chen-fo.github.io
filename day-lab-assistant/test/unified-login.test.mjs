@@ -15,11 +15,18 @@ const repoId = 'R_kgDOUGub1g';
 const categoryId = 'DIC_kwDOUGub1s4DM8m1';
 const discussionPage = 'https://github.com/' + repo + '/discussions/1';
 const publicFeed = 'https://raw.githubusercontent.com/' + repo + '/day-lab-community/assets/data/day-lab-community.json';
-const visibleParent = {id: 'DC_visible', body: 'I tried this recipe.', url: discussionPage + '#discussioncomment-1'};
+const visibleParent = {
+  id: 'DC_visible', body: 'I tried this recipe.', url: discussionPage + '#discussioncomment-1', author: 'old-thread-author'
+};
+const visibleReply = {
+  id: 'DC_nested', body: 'How did it go?', url: discussionPage.replace('/1', '/3') + '#discussioncomment-2',
+  parentId: visibleParent.id, author: 'old-direct-author'
+};
 const threads = [
   {id: 'D_community', number: 1, url: discussionPage, title: 'Day Lab community'},
   {id: 'D_black_coffee', number: 2, url: discussionPage.replace('/1', '/2'), title: 'Day Lab recipe [base-0]'},
-  {id: 'D_reply', number: 3, url: discussionPage.replace('/1', '/3'), title: 'Day Lab replies [' + visibleParent.id + ']'}
+  {id: 'D_reply', number: 3, url: discussionPage.replace('/1', '/3'), title: 'Day Lab replies [' + visibleParent.id + ']'},
+  {id: 'D_nested_reply', number: 4, url: discussionPage.replace('/1', '/4'), title: 'Day Lab replies [' + visibleReply.id + ']'}
 ];
 const appSettings = {
   SITE_DISCUSSIONS_ENABLED: 'true',
@@ -235,13 +242,13 @@ test('an expired shared session requires a fresh sign-in', async t => {
   assert.equal((await request('/session', {token})).status, 401);
 });
 
-function existingThreads(t, {wrongParentRepository = false} = {}) {
+function existingThreads(t, {wrongParentRepository = false, directAuthor = 'direct-author'} = {}) {
   const mutations = [];
   let liked = false;
   const context = fixture(t, {
     settings: appSettings,
     github(url, options, headers, userToken) {
-      if (url.href === publicFeed) return Response.json({version: 1, community: {comments: [visibleParent]}});
+      if (url.href === publicFeed) return Response.json({version: 1, community: {comments: [visibleParent, visibleReply]}});
       assert.equal(url.href, githubApi + '/graphql');
       assert.equal(headers.get('authorization'), 'Bearer ' + userToken);
       const {query, variables} = JSON.parse(options.body);
@@ -261,15 +268,23 @@ function existingThreads(t, {wrongParentRepository = false} = {}) {
           }
         };
       } else if (operation === 'VerifyDayLabReplyParent') {
+        const parents = new Map([
+          [visibleParent.id, [visibleParent, 'thread-author', threads[0]]],
+          [visibleReply.id, [visibleReply, directAuthor, threads[2]]]
+        ]);
         result = {
-          nodes: [{
-            __typename: 'DiscussionComment', ...visibleParent, isMinimized: false, deletedAt: null, replyTo: null,
-            discussion: {
-              ...threads[0], closed: false, locked: false,
-              repository: {id: wrongParentRepository ? 'R_somewhere_else' : repoId},
-              category: {id: categoryId}
-            }
-          }]
+          nodes: variables.ids.map(id => {
+            const [comment, login, discussion] = parents.get(id);
+            return {
+              __typename: 'DiscussionComment', ...comment, author: login === null ? null : {login},
+              isMinimized: false, deletedAt: null,
+              discussion: {
+                ...discussion, closed: false, locked: false,
+                repository: {id: wrongParentRepository ? 'R_somewhere_else' : repoId},
+                category: {id: categoryId}
+              }
+            };
+          })
         };
       } else {
         mutations.push({operation, variables});
@@ -331,7 +346,9 @@ test('one GitHub App sign-in lets a regular visitor chat, comment, reply, and li
   assert.equal(top.args.body, 'My public comment.');
   assert.equal(child.operation, 'AddDayLabComment');
   assert.equal(child.args.discussionId, threads[2].id);
-  assert.equal(child.args.body, 'My reply.');
+  assert.match(child.args.body, /@thread-author\b/);
+  assert.ok(child.args.body.includes('My reply.'));
+  assert.ok(!child.args.body.includes('@old-thread-author'));
   assert.equal(like.operation, 'AddDayLabReaction');
   assert.equal(unlike.operation, 'RemoveDayLabReaction');
   for (const reaction of [like, unlike]) assert.equal(reaction.args.subjectId ?? reaction.args.id, threads[1].id);
@@ -341,6 +358,40 @@ test('one GitHub App sign-in lets a regular visitor chat, comment, reply, and li
   assert.equal((await request('/day-lab/comment', {token, data: {body: 'After logout'}})).status, 401);
   assert.equal((await chat(token)).status, 401);
   assert.equal(mutations.length, 4);
+});
+
+test('nested replies notify the direct author without duplicating an existing mention', async t => {
+  const {login, request, mutations} = existingThreads(t);
+  const {session: {token}} = await login();
+  for (const body of ['It went well.', 'Thanks, @DIRECT-AUTHOR!']) {
+    const response = await request('/day-lab/comment', {token, data: {
+      body, parentId: visibleReply.id, author: 'request-author'
+    }});
+    assert.ok(response.ok, await response.clone().text());
+    const posted = (await response.json()).comment;
+    assert.equal(posted.parentId, visibleReply.id);
+    const input = mutations.at(-1).variables.input;
+    assert.equal(input.discussionId, threads[3].id);
+    assert.equal(posted.body, input.body);
+    assert.equal(input.body.match(/@direct-author\b/gi)?.length, 1);
+    assert.ok(input.body.includes(body));
+    for (const wrongTarget of ['@thread-author', '@old-direct-author', '@request-author']) {
+      assert.ok(!input.body.includes(wrongTarget));
+    }
+  }
+});
+
+test('a reply to yourself or an unavailable account posts without an automatic mention', async t => {
+  for (const directAuthor of ['Recipe-Visitor', 'ghost', null]) {
+    await t.test(directAuthor || 'deleted author', async nested => {
+      const {login, request, mutations} = existingThreads(nested, {directAuthor});
+      const {session: {token}} = await login();
+      const body = 'A follow-up.';
+      const response = await request('/day-lab/comment', {token, data: {body, parentId: visibleReply.id}});
+      assert.ok(response.ok, await response.clone().text());
+      assert.equal(mutations.at(-1).variables.input.body, body);
+    });
+  }
 });
 
 test('unauthorized visitors, wrong origins, and targets outside the public feed cannot write', async t => {

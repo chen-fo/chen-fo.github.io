@@ -6,8 +6,9 @@ const cacheLifetime = 120000;
 let cachedFeed;
 
 const communityQuestion = /\b(?:comment(?:s|ed|ing)?|repl(?:y|ies|ied)|reviews?|reviewers?|feedback|commenters?|discussions?|attachments?|attached|submissions?|community|variations?)\b|\b(?:anyone|anybody|others?|people|users?|visitors?)\s+(?:(?:ever|else|has|have)\s+)*(?:say|said|think|thought|try|tried|rate|recommend|post|suggest|share|mention|use|used|swap|substitute)|\bwho\s+(?:said|mentioned)|评论|留言|回复|评价|反馈|讨论|投稿|附件|附.{0,4}配方|试做|有人.{0,12}(?:试|做|说|提|用|改|换|写|发|分享|推荐)|分享.{0,8}配方|大家.{0,12}(?:说|试|做|聊|觉得|看|推荐)|谁.{0,10}(?:说|提)|用户.{0,8}(?:说|提|附|分享)/iu;
-const followup = /\b(?:that|those|these|this|they|their|them|it|more|another|else|which one|who|how much|how many|how so|why)\b|那|这|他|她|它|还有|具体|详细|多少|怎么做|为什么|原文|谁|哪个|然后|说了什么|用量|哪条|哪一/u;
-const otherTopics = /\b(?:publications?|papers?|internships?|research|universit\w*|academic|contact|signin|login|portfolio)\b|论文|文章|实习|研究|主页|学校|大学|联系|登录|教育|站主/u;
+const followup = /\b(?:that|those|these|this|they|their|them|it|more|another|else|which one|how much|how many|how so|why)\b|那|这|他|她|它|还有|具体|详细|多少|怎么做|为什么|原文|哪个|然后|说了什么|用量|哪条|哪一/u;
+const authorFollowup = /^(?:who(?:\s+(?:said|wrote|posted|commented|replied))?|(?:是)?谁(?:[说写发][的了]?)?)[\s.!?。！？]*$/iu;
+const otherTopics = /\b(?:publications?|papers?|internships?|research|universit\w*|academic|contact|signin|login|portfolio|site owner|fanke(?: chen)?|chen fanke|chen-fo)\b|论文|文章|实习|研究|主页|学校|大学|联系|登录|教育|站主|陈凡可/u;
 const browseComments = /(?:评论区|留言区|评论|留言).{0,6}(?:聊了?什么|在[说聊讲]|说了什么|有哪些|有什么|有几条|都[有说]|都有谁)|(?:总结|概括|汇总|概览|列出|看看|浏览|读一下).{0,12}(?:评论|留言)|(?:最新|最近).{0,6}(?:评论|留言|回复)|(?:谁|有没有人).{0,6}(?:留了言|发了评论)|\b(?:latest|recent|newest)\s+(?:public\s+)?(?:comments|replies|reviews)\b/iu;
 const newest = /\b(?:recent|latest|newest|last)\b|最新|最近|刚发|最后/u;
 const commonTerms = new Set('a an what which where when who how why any anyone anybody has have does did do was were been are is the and for not can you me tell show read see about on in of to or at from say says said there this that those these it its they their with below under more else comments comment replies replied reply response responses review reviews feedback public latest recent newest last most community discussion discussions commenter commenters saying number source link links linkback section area list give summarize summary written publicly site day lab recipe recipes some all please new anything someone posted posts post people others users visitors try tried write wrote suggestion suggestions'.split(' '));
@@ -22,7 +23,7 @@ function lookupQuery(questions) {
   const last = recent.pop() || '';
   const direct = communityQuestion.test(last) || sourceUrls(last).size > 0;
   const refersBack = q => q.length <= 180 && !otherTopics.test(q) &&
-    (followup.test(q) || (communityQuestion.test(q) && !termsOf(q).length));
+    (followup.test(q) || authorFollowup.test(q) || (communityQuestion.test(q) && !termsOf(q).length));
   if (refersBack(last)) {
     for (const earlier of recent.reverse()) {
       if (communityQuestion.test(earlier)) return last + ' ' + earlier;

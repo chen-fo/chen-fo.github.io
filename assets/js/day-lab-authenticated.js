@@ -131,7 +131,7 @@
       const data = await account.request('/day-lab/comment', {method: 'POST', body: {body, parentId: parent}});
       if (typeof data.comment?.id !== 'string') throw new Error('invalid response');
       document.dispatchEvent(new CustomEvent('day-lab:comment-posted', {detail: {
-        ...data.comment, body: text, ...(parent ? {parentId: parent} : {}), ...(attached || {})
+        ...data.comment, body: replying ? data.comment.body : text, ...(parent ? {parentId: parent} : {}), ...(attached || {})
       }}));
       if (replying && replyDraft?.parentId === parent && replyDraft.body.trim() === text) replyDraft = null;
       if (!replying || parentId === parent) {

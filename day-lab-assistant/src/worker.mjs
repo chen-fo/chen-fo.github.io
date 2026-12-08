@@ -427,14 +427,10 @@ function commentLinkLabel(answer, entries, fallbackLanguage) {
 
 function citeComments(answer, entries, language) {
   const label = commentLinkLabel(answer, entries, language);
-  const link = (entry, suffix = '') => '[' + label + suffix + '](' + entry.source + ')';
-  const text = answer.replace(/\[C(\d{1,4})\](?:\(https?:\/\/[^\s()]+\))?/g, (_, number) => {
+  return answer.replace(/\[C(\d{1,4})\](?:\(https?:\/\/[^\s()]+\))?/g, (_, number) => {
     const entry = entries[Number(number) - 1];
-    return entry?.source ? link(entry) : '';
+    return entry?.source ? '[' + label + '](' + entry.source + ')' : '';
   }).trim();
-  if (!entries.length || entries.some(entry => entry.source && text.includes(entry.source))) return text;
-  const links = entries.slice(0, 3).map((entry, index) => link(entry, entries.length > 1 ? ' ' + (index + 1) : ''));
-  return text + '\n\n' + links.join(' · ');
 }
 
 async function complete(env, endpoint, {site, community}, language, turns) {
@@ -460,7 +456,7 @@ async function complete(env, endpoint, {site, community}, language, turns) {
       'Use the current excerpts over any earlier assistant answer. A comment can be linked to a recipe in projects even if its body is about something else. ' +
       'When asked what someone wrote, quote the original wording if the excerpt includes it. ' +
       'Attribute experiences to their authors and distinguish proposed recipes from catalog recipes. ' +
-      'Cite each comment used with its exact bracketed citation marker, e.g. [C1]. ' +
+      'Use an exact bracketed marker such as [C1] to cite a comment only when it supports what you say. ' +
       'If the public feed is unavailable, say so. If the excerpts do not answer the question, say what you could find. ' +
       'A selection is not the whole discussion, and newly posted comments can take time to appear.',
     'Public site reference:\n' + site
@@ -520,7 +516,8 @@ async function dayLabOperation(request, url, env, settings) {
   const {identity, userToken} = await discussionSession(request, env, settings, readingReaction);
   try {
     if (request.method === 'POST' && url.pathname === '/day-lab/comment') {
-      return json(settings.origin, await postDiscussionComment(env, userToken, await bodyJson(request, 65536)));
+      const input = await bodyJson(request, 65536);
+      return json(settings.origin, await postDiscussionComment(env, userToken, input, identity.login));
     }
     if (readingReaction) {
       return json(settings.origin, await discussionReaction(env, userToken || null, url.searchParams.get('recipeId')));

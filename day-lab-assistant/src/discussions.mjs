@@ -11,6 +11,7 @@ const discussionURL = /^https:\/\/github\.com\/chen-fo\/chen-fo\.github\.io\/dis
 const commentURL = /^https:\/\/github\.com\/chen-fo\/chen-fo\.github\.io\/discussions\/[1-9]\d*#discussioncomment-[1-9]\d*$/;
 const projectPattern = /^[A-Za-z0-9][A-Za-z0-9_-]{0,100}$/;
 const nodePattern = /^[A-Za-z0-9_+/=-]{1,128}$/;
+const githubLoginPattern = /^[a-z0-9][a-z0-9-]{0,38}$/i;
 const commonTitle = 'Day Lab community';
 const projectTitle = id => 'Day Lab recipe [' + id + ']';
 const responseTitle = id => 'Day Lab replies [' + id + ']';
@@ -313,13 +314,13 @@ async function verifyReplyParent(userToken, parentId) {
       nodes(ids:$ids) {
         __typename
         ... on DiscussionComment {
-          id url isMinimized deletedAt discussion {${parentDiscussionFields}}
+          id url isMinimized deletedAt author {login} discussion {${parentDiscussionFields}}
         }
         ... on Issue {
-          id url ${parentIssueFields}
+          id url author {login} ${parentIssueFields}
         }
         ... on IssueComment {
-          id url isMinimized issue {${parentIssueFields}}
+          id url isMinimized author {login} issue {${parentIssueFields}}
         }
       }
     }`, {ids: chain.map(row => row.id)});
@@ -339,12 +340,28 @@ async function verifyReplyParent(userToken, parentId) {
       if (issue.locked) throw blocked();
     }
   }
+  return nodes[0].author?.login;
 }
 
-export async function postDiscussionComment(env, userToken, {body, parentId} = {}) {
+function mentionReplyAuthor(body, author, sender) {
+  if (!githubLoginPattern.test(author ?? '')) return body;
+  const login = author.toLowerCase();
+  if (login === 'ghost' || login === sender?.toLowerCase()) return body;
+
+  // Honor a mention already in the opening line of ordinary prose.
+  const opening = /^ {0,3}[^ \t\n<~][^\n]*/u.exec(body)?.[0] || '';
+  const prose = opening.replace(/`[^`]*(?:`|$)/g, ' ');
+  const mentions = prose.matchAll(/(?:^|[\s(])@([a-z0-9-]+)(?=$|[\s.,:;!?，。；：！？、)])/giu);
+  if ([...mentions].some(match => match[1].toLowerCase() === login)) return body;
+
+  // Keep the generated mention outside any Markdown entered by the visitor.
+  return '@' + author + '\n\n' + body;
+}
+
+export async function postDiscussionComment(env, userToken, {body, parentId} = {}, sender) {
   if (typeof body !== 'string' || body.length > 16384 || !body.trim() || /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/u.test(body) ||
       (parentId !== undefined && (typeof parentId !== 'string' || !nodePattern.test(parentId)))) throw invalid();
-  if (parentId) await verifyReplyParent(userToken, parentId);
+  if (parentId) body = mentionReplyAuthor(body, await verifyReplyParent(userToken, parentId), sender);
   const thread = await ensureDiscussion(env, userToken, parentId ? responseTitle(parentId) : commonTitle);
   if (thread.locked || thread.closed) throw blocked();
   const data = await graphql(userToken, `
