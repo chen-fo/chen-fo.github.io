@@ -19,6 +19,9 @@
   try { restoreReplyId = sessionStorage.getItem(replyStorageKey); } catch { /* Storage can be disabled. */ }
   let projectId = null;
   let community = {number: null, comments: []};
+  let commentsSnapshot = '[]';
+  let renderedSnapshot = null;
+  let renderedLanguage = null;
   let loaded = false;
   let failed = false;
   let pending;
@@ -282,7 +285,12 @@
     byId('catalog-add').textContent = label('Add to main list', '新增主配方');
     byId('catalog-edit').textContent = label('Edit this recipe', '编辑本配方');
     const comments = community.comments;
-    renderThreads(comments);
+    // Metadata can arrive between pressing a reply button and releasing it.
+    if (commentsSnapshot !== renderedSnapshot || locale.language !== renderedLanguage) {
+      renderThreads(comments);
+      renderedSnapshot = commentsSnapshot;
+      renderedLanguage = locale.language;
+    }
     let status = '';
     if (!loaded && !failed) status = label('Loading comments…', '正在载入留言…');
     else if (failed) status = label('Could not refresh comments. You can also read them on GitHub.', '暂时无法更新留言，你也可以前往 GitHub 查看。');
@@ -357,15 +365,17 @@
     pending = (async () => {
       try {
         const url = new URL(panel.dataset.feed);
-        if (bypassCache) url.searchParams.set('refresh', String(lastRequest));
-        try {
-          community = await fetchCommunity(url);
-        } catch {
-          const api = new URL('https://api.github.com/repos/' + panel.dataset.repo + '/contents/assets/data/day-lab-community.json');
-          api.searchParams.set('ref', 'day-lab-community');
-          if (bypassCache) api.searchParams.set('refresh', String(lastRequest));
-          community = await fetchCommunity(api, {Accept: 'application/vnd.github.raw+json'});
+        const api = new URL('https://api.github.com/repos/' + panel.dataset.repo + '/contents/assets/data/day-lab-community.json');
+        api.searchParams.set('ref', 'day-lab-community');
+        if (bypassCache) {
+          api.searchParams.set('refresh', String(lastRequest));
+          url.searchParams.set('refresh', String(lastRequest));
         }
+        const fetchRaw = () => fetchCommunity(url);
+        const fetchAPI = () => fetchCommunity(api, {Accept: 'application/vnd.github.raw+json'});
+        // After a post, GitHub's Contents API can already see a commit still missing on the raw-file CDN.
+        community = bypassCache ? await fetchAPI().catch(fetchRaw) : await fetchRaw().catch(fetchAPI);
+        commentsSnapshot = JSON.stringify(community.comments);
         loaded = true;
         failed = false;
         const visibleIds = new Set(community.comments.map(comment => comment.id));
