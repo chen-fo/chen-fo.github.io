@@ -1,11 +1,13 @@
 {% if site.site_assistant_api or include.preview %}
+<link rel="stylesheet" href="{{ '/assets/css/site-assistant.css' | relative_url }}?v={{ site.time | date: '%s' }}">
 <aside id="site-assistant" class="site-assistant" hidden
        data-api="{{ site.site_assistant_api | default: '' | escape }}"
        {% if include.preview %}data-preview{% endif %}>
   <button class="site-assistant-launch" type="button" aria-controls="site-assistant-panel"
           aria-expanded="false" aria-label="Open site assistant">
-    <img src="{{ '/assets/img/site-assistant.png' | relative_url }}" width="62" height="62" alt="">
-    <span data-assistant-text="open">Site assistant</span>
+    <img src="{{ '/assets/img/site-assistant.png' | relative_url }}" width="50" height="50" alt="">
+    <span class="site-assistant-badge" aria-hidden="true">AI</span>
+    <span class="site-assistant-launch-title" data-assistant-text="title">Site assistant</span>
   </button>
   <section id="site-assistant-panel" class="site-assistant-panel" aria-labelledby="site-assistant-title" hidden>
     <header class="site-assistant-head">
@@ -44,6 +46,5 @@
     </footer>
   </section>
 </aside>
-<link rel="stylesheet" href="{{ '/assets/css/site-assistant.css' | relative_url }}?v={{ site.time | date: '%s' }}">
-<script src="{{ '/assets/js/site-assistant.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ '/assets/js/site-assistant.js' | relative_url }}?v={{ site.time | date: '%s' }}" async></script>
 {% endif %}
