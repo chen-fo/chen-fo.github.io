@@ -466,7 +466,15 @@ async function chat(request, env, origin) {
   if (context.reading?.answer && !context.community && !responseStyle) {
     return json(origin, {answer: context.reading.answer, ...unlimitedChat});
   }
-  const result = await complete(env, providerSettings(env), context, location.language, turns);
+  const provider = env.TONGJI_API_KEY
+  ? {
+      HIGHLAND_CHAT_URL: 'https://agi.tongji.edu.cn/v1/chat/completions',
+      HIGHLAND_MODEL: 'DeepSeek-V4.1-Flash',
+      HIGHLAND_API_KEY: env.TONGJI_API_KEY,
+    }
+  : env;
+
+  const result = await complete(provider, providerSettings(provider), context, location.language, turns);
   if (result.error === 'provider_quota') {
     // Visitors can still read matching public passages while the model is out of credit.
     const sources = context.community
