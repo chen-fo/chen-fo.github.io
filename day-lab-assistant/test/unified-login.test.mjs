@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createHash, createHmac, randomBytes} from 'node:crypto';
+import {createHash, randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import test from 'node:test';
@@ -150,14 +150,7 @@ function fixture(t, {settings, github, model}) {
     }});
   }
 
-  function tokenFor(id) {
-    const identity = {id, login: 'test-visitor-' + id, exp: Math.floor(Date.now() / 1000) + 8 * 3600};
-    const payload = Buffer.from(JSON.stringify(identity)).toString('base64url');
-    const signature = createHmac('sha256', env.SESSION_SECRET).update('session.' + payload).digest('base64url');
-    return payload + '.' + signature;
-  }
-
-  return {login, request, chat, calls, env, tokenFor};
+  return {login, request, chat, calls, env};
 }
 
 test('legacy login still works while shared sign-in is unconfigured', async t => {
@@ -167,144 +160,69 @@ test('legacy login still works while shared sign-in is unconfigured', async t =>
   assert.equal(session.viewer.community ?? false, false);
   const response = await chat(session.token);
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).remaining, 49);
+  assert.equal(session.limit, null);
+  assert.equal(session.remaining, null);
+  const restored = await (await request('/session', {token: session.token})).json();
+  assert.equal(restored.limit, null);
+  assert.equal(restored.remaining, null);
+  assert.deepEqual(await response.json(), {answer: 'Chat is working.', remaining: null, limit: null});
   const comment = await request('/day-lab/comment', {token: session.token, data: {body: 'Example.'}});
   assert.ok(comment.status >= 400);
   assert.ok(calls.every(call => call.url.href !== githubApi + '/graphql'));
 });
 
 test('bare greetings and identity questions introduce Sprout in the visitor’s language', async t => {
-  const {login, request, calls} = fixture(t, {settings: appSettings});
+  const {request, calls} = fixture(t, {settings: appSettings});
   const greeting = {language: 'en', messages: [{role: 'user', content: '你好！'}]};
-  assert.equal((await request('/chat', {data: greeting})).status, 401);
-  const {session: {token}} = await login();
-  const before = calls.length;
-
-  const chinese = await request('/chat', {token, data: greeting});
+  const chinese = await request('/chat', {data: greeting});
   assert.equal(chinese.status, 200);
   const chineseReply = await chinese.json();
   assert.equal(chineseReply.answer, '嗨，我是小芽 🌱');
-  assert.equal(chineseReply.remaining, 49);
+  assert.equal(chineseReply.remaining, null);
 
-  const english = await request('/chat', {token, data: {
+  const english = await request('/chat', {data: {
     language: 'zh-CN', messages: [{role: 'user', content: 'Hello!'}]
   }});
   assert.equal(english.status, 200);
   assert.equal((await english.json()).answer, 'Hi, I’m Sprout 🌱');
 
-  const identity = await request('/chat', {token, data: {
+  const identity = await request('/chat', {data: {
     language: 'zh-CN', messages: [{role: 'user', content: '你是谁？'}]
   }});
   assert.equal(identity.status, 200);
   const identityReply = await identity.json();
   assert.match(identityReply.answer, /小芽/);
   assert.match(identityReply.answer, /机器人/);
-  assert.equal(identityReply.remaining, 47);
-  assert.equal(calls.length, before);
+  assert.equal(calls.length, 0);
 });
 
-function sendGreeting(request, token) {
-  return request('/chat', {token, data: {
-    language: 'en', messages: [{role: 'user', content: 'Hello!'}]
-  }});
-}
-
-test('concurrent requests enforce the 50-message quota for each visitor', async t => {
-  const {request, tokenFor} = fixture(t, {});
-  const visitor = tokenFor('42');
-  const attempts = await Promise.all(Array.from({length: 60}, () => sendGreeting(request, visitor)));
-  assert.equal(attempts.filter(response => response.status === 200).length, 50);
-  assert.equal(attempts.filter(response => response.status === 429).length, 10);
-  const blocked = await attempts.find(response => response.status === 429).json();
-  assert.equal(blocked.error, 'visitor_limit');
-  assert.equal(blocked.limit, 50);
-  assert.equal(blocked.remaining, 0);
-
-  const other = await sendGreeting(request, tokenFor('43'));
-  assert.equal(other.status, 200);
-  assert.equal((await other.json()).remaining, 49);
-  const owner = await sendGreeting(request, tokenFor('1'));
-  assert.equal(owner.status, 200);
-  const ownerReply = await owner.json();
-  assert.equal(ownerReply.limit, null);
-  assert.equal(ownerReply.remaining, null);
-});
-
-test('used slots expire individually after four hours even across Shanghai midnight', async t => {
-  const hour = 60 * 60 * 1000;
-  const start = Date.parse('2026-12-08T15:20:00Z');
-  let now = start;
-  t.mock.method(Date, 'now', () => now);
-  const {request, tokenFor} = fixture(t, {});
-  const token = tokenFor('42');
-  const remaining = async () => {
-    const response = await request('/session', {token});
-    assert.equal(response.status, 200);
-    return (await response.json()).remaining;
-  };
-  async function sendBatch(count) {
-    const replies = await Promise.all(Array.from({length: count}, () => sendGreeting(request, token)));
-    assert.ok(replies.every(response => response.status === 200));
+test('guest and signed-in visitors can each send more than 50 model requests without quota tracking', async t => {
+  const {login, chat, env, calls} = fixture(t, {
+    settings: {...appSettings, VISITOR_FOUR_HOUR_LIMIT: '50', SITE_VISITOR_DAILY_LIMIT: '1'}
+  });
+  const {session} = await login();
+  const dbAccess = t.mock.method(env.DB, 'prepare');
+  for (const token of [undefined, session.token]) {
+    const replies = await Promise.all(Array.from({length: 51}, () => chat(token)));
+    for (const reply of replies) {
+      assert.equal(reply.status, 200);
+      assert.deepEqual(await reply.json(), {answer: 'Chat is working.', remaining: null, limit: null});
+    }
   }
-
-  await sendBatch(25);
-  now = start + hour;
-  assert.equal(await remaining(), 25);
-  await sendBatch(25);
-  now = start + 4 * hour - 1;
-  assert.equal((await sendGreeting(request, token)).status, 429);
-  now = start + 4 * hour;
-  assert.equal(await remaining(), 25);
-  const answer = await sendGreeting(request, token);
-  assert.equal(answer.status, 200);
-  assert.equal((await answer.json()).remaining, 24);
-  now = start + 5 * hour;
-  assert.equal(await remaining(), 49);
+  assert.equal(calls.filter(call => call.url.href === modelUrl).length, 102);
+  assert.ok(dbAccess.mock.calls.every(call => !/visitor_usage|visitor_chat_requests/.test(call.arguments[0])));
 });
 
-test('retryable provider errors return the reserved slot while other failures retain it', async t => {
-  const statuses = [429, 500];
-  const {request, chat, tokenFor} = fixture(t, {
+test('guest chat reports provider quota, busy and service errors', async t => {
+  const statuses = [402, 429, 500];
+  const {chat} = fixture(t, {
     model: () => Response.json({error: {message: 'Test error'}}, {status: statuses.shift()})
   });
-  const token = tokenFor('42');
-  assert.equal((await sendGreeting(request, token)).status, 200);
-  const busy = await chat(token);
-  assert.equal(busy.status, 503);
-  const refunded = await busy.json();
-  assert.equal(refunded.error, 'provider_busy');
-  assert.equal(refunded.remaining, 49);
-
-  const unreachable = await chat(token);
-  assert.equal(unreachable.status, 503);
-  const kept = await unreachable.json();
-  assert.equal(kept.error, 'unavailable');
-  assert.equal(kept.remaining, 48);
-});
-
-test('the optional site-wide cap counts legacy same-day usage but keeps the new per-visitor allowance', async t => {
-  let now = Date.parse('2026-12-08T15:20:00Z');
-  t.mock.method(Date, 'now', () => now);
-  const {request, tokenFor, env} = fixture(t, {settings: {SITE_VISITOR_DAILY_LIMIT: '2'}});
-  await env.DB.prepare('INSERT INTO visitor_usage VALUES (?, ?, ?)').bind('2026-12-08', '42', 1).run();
-  await env.DB.prepare('INSERT INTO visitor_usage VALUES (?, ?, ?)').bind('2026-12-07', '42', 100).run();
-  const first = tokenFor('42');
-  const second = tokenFor('43');
-
-  const admitted = await sendGreeting(request, first);
-  assert.equal(admitted.status, 200);
-  assert.equal((await admitted.json()).remaining, 49);
-  const blocked = await sendGreeting(request, second);
-  assert.equal(blocked.status, 429);
-  const allowance = await blocked.json();
-  assert.equal(allowance.error, 'site_limit');
-  assert.equal(allowance.remaining, 50);
-  assert.equal((await sendGreeting(request, tokenFor('1'))).status, 200);
-
-  now = Date.parse('2026-12-08T16:00:00Z');
-  assert.equal((await sendGreeting(request, second)).status, 200);
-  const session = await request('/session', {token: first});
-  assert.equal((await session.json()).remaining, 49);
+  for (const error of ['provider_quota', 'provider_busy', 'unavailable']) {
+    const response = await chat();
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), {error, remaining: null, limit: null});
+  }
 });
 
 test('compound greetings and personal response preferences still reach the model', async t => {
@@ -345,12 +263,14 @@ test('preview lets testers opt into shared sign-in while normal visitors use the
   assert.equal(session.viewer.community, true);
 });
 
-test('an expired shared session requires a fresh sign-in', async t => {
-  const {login, request} = fixture(t, {settings: appSettings});
+test('an expired shared session can still chat but cannot access account or comment endpoints', async t => {
+  const {login, request, chat} = fixture(t, {settings: appSettings});
   const {session: {token}} = await login();
   const later = Date.now() + 9 * 60 * 60 * 1000;
   t.mock.method(Date, 'now', () => later);
   assert.equal((await request('/session', {token})).status, 401);
+  assert.equal((await request('/day-lab/comment', {token, data: {body: 'Expired session.'}})).status, 401);
+  assert.equal((await chat(token)).status, 200);
 });
 
 function existingThreads(t, {wrongParentRepository = false, directAuthor = 'direct-author'} = {}) {
@@ -467,7 +387,7 @@ test('one GitHub App sign-in lets a regular visitor chat, comment, reply, and li
   const logout = await request('/auth/logout', {token, method: 'POST'});
   assert.ok(logout.ok);
   assert.equal((await request('/day-lab/comment', {token, data: {body: 'After logout'}})).status, 401);
-  assert.equal((await chat(token)).status, 401);
+  assert.equal((await chat(token)).status, 200);
   assert.equal(mutations.length, 4);
 });
 
@@ -509,7 +429,12 @@ test('unauthorized visitors, wrong origins, and targets outside the public feed 
   const {login, request, mutations} = existingThreads(t, {wrongParentRepository: true});
   const {session: {token}} = await login();
   const attempts = [
+    ['/session', {}],
     ['/day-lab/comment', {data: {body: 'No token.'}}],
+    ['/day-lab/reaction', {data: {recipeId: 'base-0', liked: true}}],
+    ['/chat', {siteOrigin: 'https://third-party.example', data: {
+      language: 'en', messages: [{role: 'user', content: 'Hello!'}]
+    }}],
     ['/day-lab/comment', {token, siteOrigin: 'https://third-party.example', data: {body: 'Cross-origin attempt.'}}],
     ['/day-lab/comment', {token, data: {body: 'Unknown target.', parentId: 'DC_not_in_feed'}}],
     ['/day-lab/comment', {token, data: {body: 'Wrong repository.', parentId: visibleParent.id}}],

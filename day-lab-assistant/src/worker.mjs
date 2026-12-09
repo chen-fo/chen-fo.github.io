@@ -13,6 +13,7 @@ const idPattern = /^[1-9][0-9]{0,19}$/;
 const loginPattern = /^[A-Za-z0-9-]{1,39}$/;
 const siteRepositoryId = '1349229526';
 const maxSessionAge = 8 * 3600;
+const unlimitedChat = {remaining: null, limit: null};
 const quotaCodes = new Set(['insufficient_quota', 'insufficient_user_quota', 'insufficient_token_quota',
   'billing_hard_limit_reached', 'billing_not_active', 'insufficient_balance', 'token_quota_exceeded']);
 const githubSignInErrors = new Map([
@@ -38,14 +39,6 @@ const invalid = () => new RequestError('invalid', 400);
 const unauthorized = () => new RequestError('unauthorized', 401);
 const seconds = () => Math.floor(Date.now() / 1000);
 
-function readInteger(raw, fallback, maximum) {
-  const value = raw === undefined ? fallback : Number(raw);
-  if (!Number.isSafeInteger(value) || value < 0 || value > maximum) {
-    throw new Error('Invalid rate-limit setting');
-  }
-  return value;
-}
-
 function config(env) {
   const origin = new URL(env.SITE_ORIGIN);
   const isLocal = ['localhost', '127.0.0.1'].includes(origin.hostname);
@@ -55,12 +48,7 @@ function config(env) {
   if (!idPattern.test(env.OWNER_GITHUB_ID ?? '') || !env.SESSION_SECRET || env.SESSION_SECRET.length < 32) {
     throw new Error('Missing authentication settings');
   }
-  return {
-    origin: origin.origin,
-    owner: String(env.OWNER_GITHUB_ID),
-    visitorLimit: readInteger(env.VISITOR_FOUR_HOUR_LIMIT, 50, 1000),
-    totalLimit: readInteger(env.SITE_VISITOR_DAILY_LIMIT, 0, 100000)
-  };
+  return {origin: origin.origin, owner: String(env.OWNER_GITHUB_ID)};
 }
 
 function json(origin, data, status = 200) {
@@ -282,13 +270,6 @@ function viewerFor(settings, identity) {
   return {id: identity.id, login: identity.login, owner: identity.id === settings.owner, community: Boolean(identity.sessionId)};
 }
 
-async function allowance(env, settings, viewer, now = Date.now()) {
-  if (viewer.owner) return {remaining: null, limit: null};
-  const row = await env.DB.prepare('SELECT COUNT(*) AS requests FROM visitor_chat_requests WHERE github_id = ? AND created_at > ?')
-    .bind(viewer.id, now - visitorWindow).first();
-  return {remaining: Math.max(0, settings.visitorLimit - (row?.requests ?? 0)), limit: settings.visitorLimit};
-}
-
 async function exchange(request, env, settings) {
   const {code, verifier} = await bodyJson(request, 8192);
   if (typeof verifier !== 'string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) throw invalid();
@@ -312,7 +293,7 @@ async function exchange(request, env, settings) {
   }
   const viewer = viewerFor(settings, identity);
   const token = await signedToken(env, 'session', identity, lifetime);
-  return json(settings.origin, {viewer, token, ...await allowance(env, settings, viewer)});
+  return json(settings.origin, {viewer, token, ...unlimitedChat});
 }
 
 async function authenticated(request, env, settings) {
@@ -374,36 +355,15 @@ function providerSettings(env) {
   return url.href;
 }
 
-async function reserve(env, settings, viewer) {
-  if (viewer.owner) return {remaining: null, limit: null};
-  if (!settings.visitorLimit) return {error: 'visitor_limit', remaining: 0, limit: 0};
-  const now = Date.now();
-  const day = shanghaiDate.format(now);
-  const id = crypto.randomUUID();
-  // One SQLite statement checks both limits and reserves the request across Worker instances.
-  const reservation = await env.DB.prepare(`
-    INSERT INTO visitor_chat_requests (id, github_id, created_at, day)
-    SELECT ?1, ?2, ?3, ?4
-    WHERE (SELECT COUNT(*) FROM visitor_chat_requests WHERE github_id = ?2 AND created_at > ?5) < ?6
-      AND (?7 = 0 OR
-        (SELECT COUNT(*) FROM visitor_chat_requests WHERE day = ?4)
-        + (SELECT COALESCE(SUM(requests), 0) FROM visitor_usage WHERE day = ?4) < ?7)
-    RETURNING id
-  `).bind(id, viewer.id, now, day, now - visitorWindow, settings.visitorLimit, settings.totalLimit).first();
-  const available = await allowance(env, settings, viewer, now);
-  if (reservation) return {...available, reservationId: reservation.id};
-  return {...available, error: settings.totalLimit && available.remaining ? 'site_limit' : 'visitor_limit'};
-}
-
 function providerError(status, payload) {
   const message = payload?.error?.message ?? payload?.message;
   if (status === 402 || quotaCodes.has(payload?.error?.code) || quotaCodes.has(payload?.error?.type) ||
       (typeof message === 'string' &&
       /insufficient (?:user |token )?(?:quota|balance)|token quota (?:is not enough|exhausted)|(?:用户|令牌)?额度不足|余额不足|预扣费额度失败/iu.test(message))) {
-    return {error: 'provider_quota', status: 503, refund: true};
+    return {error: 'provider_quota'};
   }
-  if (status === 429) return {error: 'provider_busy', status: 503, refund: true};
-  return {error: 'unavailable', status: 503, refund: status === 401 || status === 403};
+  if (status === 429) return {error: 'provider_busy'};
+  return {error: 'unavailable'};
 }
 
 function commentLinkLabel(answer, entries, fallbackLanguage) {
@@ -486,28 +446,18 @@ async function complete(env, endpoint, {site, community}, language, turns) {
       return {answer: community ? citeComments(text, community.entries, language) : text};
     }
   } catch {
-    // Timeout may still have consumed upstream tokens, so keep the reservation.
+    return {error: 'unavailable'};
   }
-  return {error: 'unavailable', status: 503, refund: false};
+  return {error: 'unavailable'};
 }
 
-async function chat(request, env, settings, viewer) {
+async function chat(request, env, origin) {
   const {turns, introduction, ...location} = readChat(await bodyJson(request, 65536));
-  const endpoint = introduction ? null : providerSettings(env);
-  const {reservationId, ...initialAllowance} = await reserve(env, settings, viewer);
-  let available = initialAllowance;
-  if ('error' in available) return json(settings.origin, available, 429);
-  if (introduction) return json(settings.origin, {answer: introduction, ...available});
+  if (introduction) return json(origin, {answer: introduction, ...unlimitedChat});
+  const endpoint = providerSettings(env);
   const context = await loadSiteContext(env, location);
   const result = await complete(env, endpoint, context, location.language, turns);
-  if (result.error) {
-    if (result.refund && reservationId) {
-      await env.DB.prepare('DELETE FROM visitor_chat_requests WHERE id = ?').bind(reservationId).run();
-      available = await allowance(env, settings, viewer);
-    }
-    return json(settings.origin, {error: result.error, ...available}, result.status);
-  }
-  return json(settings.origin, {answer: result.answer, ...available});
+  return json(origin, {...result, ...unlimitedChat}, result.error ? 503 : 200);
 }
 
 async function dayLabOperation(request, url, env, settings) {
@@ -559,11 +509,10 @@ async function handle(request, env) {
     }
     if (request.method === 'GET' && url.pathname === '/session') {
       const {viewer} = await authenticated(request, env, settings);
-      return json(settings.origin, {viewer, ...await allowance(env, settings, viewer)});
+      return json(settings.origin, {viewer, ...unlimitedChat});
     }
     if (request.method === 'POST' && url.pathname === '/chat') {
-      const {viewer} = await authenticated(request, env, settings);
-      return await chat(request, env, settings, viewer);
+      return await chat(request, env, settings.origin);
     }
     if (url.pathname === '/day-lab/comment' || url.pathname === '/day-lab/reaction') {
       return await dayLabOperation(request, url, env, settings);
@@ -590,6 +539,7 @@ export default {
     const now = Date.now();
     const oldDay = shanghaiDate.format(now - 7 * dayLength);
     await env.DB.batch([
+      // Expire usage records written by earlier, rate-limited versions.
       env.DB.prepare('DELETE FROM visitor_usage WHERE day < ?').bind(oldDay),
       env.DB.prepare('DELETE FROM visitor_chat_requests WHERE day < ? AND created_at <= ?')
         .bind(shanghaiDate.format(now), now - visitorWindow),

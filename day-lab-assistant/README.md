@@ -14,7 +14,7 @@ For questions about community feedback, the Worker reads the public comment feed
    - `HIGHLAND_API_KEY` is the Highland API key.
    - `GITHUB_CLIENT_SECRET` is the OAuth client secret.
    - `SESSION_SECRET` is a new random value of at least 32 characters. Generate one with `openssl rand -hex 32`.
-5. Set `site_assistant_api` to the Worker’s public base URL in `_config.yml` and publish the site. Confirm that OAuth returns visitors to their starting page, the owner account shows the owner label, and a visitor with no recent messages shows 50 available questions.
+5. Set `site_assistant_api` to the Worker’s public base URL in `_config.yml` and publish the site. Confirm that a signed-out visitor can send a chat message, GitHub sign-in returns to the starting page, and the owner account shows the owner label.
 
 [Cloudflare D1 setup](https://developers.cloudflare.com/d1/get-started/) · [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/) · [GitHub OAuth](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps) · [Highland API quick start](https://highland-api-doc.apifox.cn/8351085m0)
 
@@ -26,8 +26,8 @@ Set `SITE_DISCUSSIONS_ENABLED` to `true` in the Worker and `day_lab_unified_auth
 
 The browser shares the website’s expiring session across tabs. The Worker stores the associated GitHub token encrypted in D1. Comments, replies, and reactions use existing GitHub discussions and the visitor’s GitHub identity. An installation token is scoped to this repository for reading public totals and creating missing Day Lab discussions.
 
-## Conversations and limits
+## Conversations
 
-The browser holds recent conversation turns and preferences for each signed-in account. A chat request sends a bounded window of recent turns and that account’s preferences to Highland along with public site context. D1 stores sign-in exchange and quota records.
+Anyone can chat with Sprout without signing in. The site sets no limit on the number of messages. Model calls use the site's Highland API balance, and the Worker reports an exhausted provider quota to the visitor.
 
-`VISITOR_FOUR_HOUR_LIMIT` defaults to 50 questions per verified GitHub account in any rolling four hours. Each counted request frees one slot four hours later. Apply `schema.sql` to D1 before deploying the rolling limit. Prior daily totals lack per-request timestamps, so the new per-account window starts at deployment. `SITE_VISITOR_DAILY_LIMIT` is a separate site-wide visitor budget that resets at midnight in Shanghai and can be disabled by setting it to 0. The Worker recognizes the site owner by `OWNER_GITHUB_ID`, the account’s stable numeric ID.
+The browser stores guest history and preferences separately from each signed-in account's history and preferences. A model request sends the recent conversation turns, response preferences and relevant public site context to Highland. Day Lab uses GitHub sign-in for comments, replies and likes. The Worker identifies the site owner by `OWNER_GITHUB_ID`.

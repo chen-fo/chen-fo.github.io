@@ -6,8 +6,6 @@ keep_vars = true
 [vars]
 SITE_ORIGIN = "https://chen-fo.github.io"
 OWNER_GITHUB_ID = "231219656"
-VISITOR_FOUR_HOUR_LIMIT = "50"
-SITE_VISITOR_DAILY_LIMIT = "0"
 HIGHLAND_CHAT_URL = "https://www.highland-api.top/v1/chat/completions"
 HIGHLAND_MODEL = "gpt-6.2-sol"
 GITHUB_CLIENT_ID = "Ov23liea7zjIHqOdlDDz"
