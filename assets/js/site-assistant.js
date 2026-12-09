@@ -71,7 +71,7 @@
     here: ['What recipes are in Day Lab?', 'Day Lab 有哪些配方？'],
     starter: ['What does Fanke work on?', '站主在研究什么？'],
     signinNote: ['Sign in for up to 50 messages in any 4-hour period.', '登录后，任意 4 小时内最多发送 50 条消息。'],
-    dataNotice: ['This browser stores your chat history.', '聊天记录保存在此浏览器。'],
+    dataNotice: ['This site saves your chat history only in this browser.', '本站仅在你当前使用的浏览器中保存聊天记录。'],
     loading: ['Checking your session…', '正在检查登录状态…'],
     working: ['Thinking…', '正在思考…'],
     preview: ['Preview · sample replies', '预览 · 示例回答'],
