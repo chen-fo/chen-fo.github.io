@@ -1,8 +1,8 @@
 {
   "version": 1,
   "community": {
-    "number": null,
-    "url": null,
+    "number": 4,
+    "url": "https://github.com/chen-fo/chen-fo.github.io/discussions/4",
     "likes": 0,
     "comments": [
       {
@@ -22,6 +22,14 @@
         "author": "chen-fo",
         "body": "@xqc555\n\nYou mean Irish coffee, right?",
         "parentId": "DC_kwDOUGub1s4BNJ-V"
+      },
+      {
+        "id": "DC_kwDOUGub1s4BNQMX",
+        "url": "https://github.com/chen-fo/chen-fo.github.io/discussions/4#discussioncomment-20251415",
+        "createdAt": "2026-12-09T04:33:25Z",
+        "updatedAt": "2026-12-09T04:33:25Z",
+        "author": "sequenceof01",
+        "body": "I wanna try this out"
       }
     ],
     "replyCounts": {
