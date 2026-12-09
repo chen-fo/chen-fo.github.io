@@ -64,10 +64,6 @@
               </li>
               {%- endif %}
 
-              <li class="nav-item {% if page.url == '/day-lab/' %}active{% endif %}">
-                <a class="nav-link text-nowrap" href="{{ '/day-lab/' | relative_url }}"{% if page.url == '/day-lab/' %} aria-current="page"{% endif %}>day lab</a>
-              </li>
-
               {% unless site.navbar_compact %}
               <!-- Other pages -->
               {%- assign sorted_pages = site.pages | sort: "nav_order" -%}

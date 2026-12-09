@@ -13,6 +13,7 @@ profile:
     <p>Shanghai 200092, China</p>
 
 social: true
+day_lab_link: /day-lab/
 hide_footer_credits: true
 ---
 
