@@ -59,10 +59,10 @@
     question: ['Your question', '你的问题'],
     placeholder: ['Ask about this site…', '问问这个网站…'],
     send: ['Send', '发送'],
-    login: ['Sign in with GitHub', '用 GitHub 登录'],
+    login: ['Sign in with GitHub (optional)', '用 GitHub 登录（可选）'],
     logout: ['Sign out', '退出登录'],
     settings: ['Preferences', '对话设置'],
-    preferences: ['Response style for this account', '此账号的回答偏好'],
+    preferences: ['Response style', '回答偏好'],
     styleExample: ['For example, keep answers brief.', '例如，回答简洁一些。'],
     clear: ['New chat', '开始新对话'],
     messages: ['Conversation', '对话记录'],
@@ -70,16 +70,13 @@
     welcome: ['I’m Sprout. I can help you find papers, blog posts, and Day Lab recipes or comments.', '我是小芽。想找论文、翻博客，或者看看 Day Lab 的配方和留言，都可以问我。'],
     here: ['What recipes are in Day Lab?', 'Day Lab 有哪些配方？'],
     starter: ['What does Fanke work on?', '站主在研究什么？'],
-    signinNote: ['Sign in for up to 50 messages in any 4-hour period.', '登录后，任意 4 小时内最多发送 50 条消息。'],
+    guest: ['Guest', '访客'],
     dataNotice: ['This site saves your chat history only in this browser.', '本站仅在你当前使用的浏览器中保存聊天记录。'],
     loading: ['Checking your session…', '正在检查登录状态…'],
     working: ['Thinking…', '正在思考…'],
     preview: ['Preview · sample replies', '预览 · 示例回答'],
     owner: ['Site owner', '站主'],
-    unauthorized: ['Your session ended. Sign in again to continue.', '登录已过期，请重新登录后继续。'],
-    daily_limit: ['You’ve reached your daily message limit.', '已达到每日消息上限。'],
-    visitor_limit: ['You’ve reached your 4-hour limit. Each message stops counting 4 hours after you send it.', '最近 4 小时的额度已用完。每条消息发送满 4 小时后，会恢复 1 次额度。'],
-    site_limit: ['The assistant has reached its shared daily limit. Try again tomorrow.', '助手今天的总用量已达上限，请明天再试。'],
+    unauthorized: ['Your GitHub sign-in has expired.', '你的 GitHub 登录已过期。'],
     provider_quota: ['The assistant’s API balance or token quota is exhausted. The site owner needs to top it up.', '助手的 API 余额或 Token 额度已用完，需要站主补充额度。'],
     provider_busy: ['The AI service is busy. Try again shortly.', 'AI 服务暂时繁忙，请稍后再试。'],
     unavailable: ['The assistant is temporarily unavailable. Try again shortly.', '助手暂时无法使用，请稍后再试。'],
@@ -101,7 +98,7 @@
     ['upstream', 'loginUpstream'],
     ['identity', 'loginIdentity']
   ]);
-  const serverErrors = new Set(['visitor_limit', 'daily_limit', 'site_limit', 'provider_quota', 'provider_busy', 'unavailable', 'unauthorized',
+  const serverErrors = new Set(['provider_quota', 'provider_busy', 'unavailable', 'unauthorized',
     'invalid', 'discussion_login', 'discussion_access', 'discussion_pending', 'not_found']);
   const storedToken = () => get(local, sharedSessionKey) || get(session, sessionKey);
 
@@ -110,8 +107,6 @@
   let viewer = null;
   let token = '';
   let recent = [];
-  let remaining = null;
-  let limit = null;
   let checking = !preview && Boolean(storedToken());
   let sending = false;
   let authorizing = false;
@@ -123,8 +118,9 @@
   const t = key => labels[key][zh() ? 1 : 0];
 
   function accountKey() {
+    if (preview) return null;
     const account = viewer?.id ?? viewer?.login.toLowerCase();
-    return account == null ? null : 'site-assistant:chat:v1:' + String(account);
+    return account == null ? 'site-assistant:guest-chat:v1' : 'site-assistant:chat:v1:' + String(account);
   }
 
   function persist(messages = recent) {
@@ -164,7 +160,6 @@
   }
 
   function render() {
-    const canChat = preview || Boolean(viewer);
     panel.lang = zh() ? 'zh-CN' : 'en';
     for (const element of panel.querySelectorAll('[data-assistant-text]')) {
       element.textContent = t(element.dataset.assistantText);
@@ -174,21 +169,19 @@
     messageList.setAttribute('aria-label', t('messages'));
     look('#site-assistant-welcome').textContent = t('welcome');
     suggest.textContent = t(dayLab ? 'here' : 'starter');
-    suggest.disabled = !canChat;
+    suggest.disabled = checking;
     input.placeholder = t('placeholder');
     preferences.placeholder = t('styleExample');
-    caption.textContent = preview ? t('preview') : viewer
-      ? (viewer.owner ? '@' + viewer.login + ' · ' + t('owner') :
-        '@' + viewer.login + (Number.isInteger(remaining) && Number.isInteger(limit)
-          ? (zh() ? ' · 剩余 ' + remaining + '/' + limit : ' · ' + remaining + '/' + limit + ' messages left') : ''))
-      : t(checking ? 'loading' : 'signinNote');
-    form.hidden = !canChat;
-    send.disabled = sending;
-    signin.hidden = canChat || checking;
+    caption.textContent = preview ? t('preview') : checking ? t('loading') : viewer
+      ? '@' + viewer.login + (viewer.owner ? ' · ' + t('owner') : '') : t('guest');
+    form.hidden = false;
+    input.disabled = checking;
+    send.disabled = sending || checking;
+    signin.hidden = preview || Boolean(viewer) || checking;
     signin.disabled = authorizing;
     notice.hidden = preview;
-    tools.hidden = !canChat;
-    signout.hidden = preview;
+    tools.hidden = checking;
+    signout.hidden = !viewer;
     clear.disabled = sending || !recent.length;
     status.toggleAttribute('data-alert', Boolean(error));
     status.textContent = error ? t(error) : sending ? t('working') : '';
@@ -198,7 +191,7 @@
     drawer.hidden = false;
     launch.setAttribute('aria-expanded', 'true');
     launch.hidden = true;
-    if (focus) (form.hidden ? (signin.hidden ? dismiss : signin) : input).focus();
+    if (focus) (checking ? dismiss : input).focus();
     scrollbox.scrollTop = scrollbox.scrollHeight;
   }
 
@@ -209,25 +202,11 @@
     launch.focus();
   }
 
-  function setAllowance(data) {
-    remaining = Number.isInteger(data.remaining) ? data.remaining : null;
-    limit = Number.isInteger(data.limit) ? data.limit : null;
-  }
-
-  function acceptSession(data, bearer) {
-    if (!data.viewer || typeof data.viewer.login !== 'string' || !data.viewer.login || !bearer) {
-      throw new Error('unauthorized');
-    }
-    if (viewer && viewer.id !== data.viewer.id) {
-      attempt++;
-      sending = false;
-      input.value = '';
-    }
-    viewer = data.viewer;
-    token = bearer;
-    set(session, sessionKey, token);
-    if (viewer.community && get(local, sharedSessionKey) !== token) set(local, sharedSessionKey, token);
-    setAllowance(data);
+  function loadConversation() {
+    attempt++;
+    sending = false;
+    error = '';
+    input.value = '';
     const saved = readJSON(local, accountKey());
     recent = Array.isArray(saved?.messages) ? saved.messages.filter(message =>
       (message?.role === 'user' || message?.role === 'assistant') && typeof message.content === 'string'
@@ -236,24 +215,29 @@
     drawMessages();
   }
 
+  function acceptSession(data, bearer) {
+    if (!data.viewer || typeof data.viewer.login !== 'string' || !data.viewer.login || !bearer) {
+      throw new Error('unauthorized');
+    }
+    const previousKey = accountKey();
+    viewer = data.viewer;
+    token = bearer;
+    set(session, sessionKey, token);
+    if (viewer.community && get(local, sharedSessionKey) !== token) set(local, sharedSessionKey, token);
+    if (accountKey() !== previousKey) loadConversation();
+  }
+
   function announceAccount() {
     document.dispatchEvent(new CustomEvent('site-account:change', {detail: {viewer}}));
   }
 
   function endSession(failedToken = token) {
-    attempt++;
     viewer = null;
     token = '';
-    recent = [];
-    input.value = '';
-    preferences.value = '';
     tools.querySelector('details').open = false;
-    remaining = null;
-    limit = null;
-    sending = false;
     remove(session, sessionKey);
     if (failedToken && get(local, sharedSessionKey) === failedToken) remove(local, sharedSessionKey);
-    drawMessages();
+    loadConversation();
     announceAccount();
   }
 
@@ -268,9 +252,7 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const code = serverErrors.has(data.error) ? data.error : response.status === 401 ? 'unauthorized' : 'unavailable';
-      const failure = new Error(code);
-      failure.allowance = data;
-      throw failure;
+      throw new Error(code);
     }
     return data;
   }
@@ -322,7 +304,10 @@
     const rememberedError = get(session, loginErrorKey);
     remove(session, loginErrorKey);
     if (Object.hasOwn(labels, rememberedError)) accountError = rememberedError;
-    if (!callback && !existing) return;
+    if (!callback && !existing) {
+      loadConversation();
+      return;
+    }
     const pending = callback?.pending;
     const openAssistant = pending?.openAssistant !== false;
     checking = true;
@@ -339,10 +324,12 @@
           throw new Error('loginExchange');
         }
       } else {
-        acceptSession(await request('/session', null, existing), existing);
+        const data = await request('/session', null, existing);
+        if (storedToken() === existing) acceptSession(data, existing);
       }
     } catch (failure) {
-      if (!callback && failure.message === 'unauthorized') endSession(existing);
+      if (!callback && failure.message === 'unauthorized' && storedToken() === existing) endSession(existing);
+      else if (!viewer) loadConversation();
       error = callback
         ? (Object.hasOwn(labels, failure.message) ? failure.message : 'loginFailed')
         : (failure.message === 'unauthorized' ? 'unauthorized' : 'unavailable');
@@ -401,7 +388,7 @@
   async function submit(event) {
     event.preventDefault();
     const question = input.value.trim();
-    if (!question || sending || (!preview && !viewer)) return;
+    if (!question || sending || checking) return;
     const activeAttempt = ++attempt;
     const message = {role: 'user', content: question};
     const messages = recent.slice(-8).map(({role, content}) => ({role, content: content.slice(0, 1700)})).concat(message);
@@ -416,21 +403,18 @@
       const response = preview ? {answer: demo(question)} : await request('/chat', {
         messages, pagePath: location.pathname, recipeId: recipeId || undefined,
         preferences: preferences.value.trim(), language: zh() ? 'zh-CN' : 'en'
-      }, token);
+      });
       if (attempt !== activeAttempt) return;
       if (typeof response.answer !== 'string' || !response.answer.trim()) throw new Error('unavailable');
       recent = recent.concat({role: 'assistant', content: response.answer}).slice(-retainedMessages);
-      if (!preview) setAllowance(response);
       persist();
     } catch (failure) {
       if (attempt !== activeAttempt) return;
       recent.pop();
       if (!input.value) input.value = question;
-      if (failure.message === 'unauthorized') endSession();
-      if (Number.isInteger(failure.allowance?.remaining)) setAllowance(failure.allowance);
-      error = Object.hasOwn(labels, failure.message) ? failure.message : 'unavailable';
+      error = failure.message !== 'unauthorized' && Object.hasOwn(labels, failure.message) ? failure.message : 'unavailable';
     } finally {
-      if (attempt === activeAttempt || !viewer) {
+      if (attempt === activeAttempt) {
         sending = false;
         drawMessages();
         render();
@@ -460,7 +444,7 @@
     endSession();
     error = '';
     render();
-    signin.focus();
+    input.focus();
   });
   clear.addEventListener('click', () => {
     recent = [];
