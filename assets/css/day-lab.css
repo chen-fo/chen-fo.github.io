@@ -30,23 +30,41 @@ h3 { font-size: 1rem; line-height: 1.45; }
   margin-inline: auto;
   padding-inline: clamp(16px, 4vw, 26px);
 }
-.header-inner, nav {
+.header-inner {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
 }
 .header-inner { justify-content: space-between; gap: 4px 16px; min-height: 54px; }
-.site-header a { text-decoration: none; padding-block: 8px; }
-.site-name { color: var(--ink); font-weight: 650; }
-nav { gap: clamp(12px, 3vw, 23px); }
-nav a { color: var(--muted); }
-nav a[aria-current="page"] { color: var(--green); font-weight: 700; }
-.site-header a:hover, nav a[aria-current="page"] { text-decoration: underline; text-underline-offset: 5px; }
+.return-link { color: var(--muted); text-decoration: none; padding-block: 10px; }
+.return-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 main { padding-block: clamp(24px, 5vw, 42px) 64px; }
-.intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.intro > div { min-width: 0; }
-.intro-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.section-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 18px 0;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+}
+.section-nav a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 5px 8px;
+  border-radius: 12px;
+  color: var(--green);
+  text-align: center;
+  text-decoration: none;
+  font-size: .94rem;
+  font-weight: 600;
+}
+.section-nav a:hover { background: var(--tint); }
+.section-nav a[aria-current="page"] { color: #fff; background: var(--green); }
+.section-empty { padding: 20px 0; color: var(--muted); }
 .language-switch {
   display: inline-flex;
   align-items: stretch;
@@ -67,8 +85,6 @@ main { padding-block: clamp(24px, 5vw, 42px) 64px; }
 }
 .language-switch button[aria-pressed="true"] { background: var(--green); color: #fff; font-weight: 650; }
 .language-switch button:focus-visible { position: relative; }
-.intro p { margin-top: 9px; }
-.intro > button { flex-shrink: 0; margin-top: 2px; }
 .toolbar, .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .toolbar { margin: 22px 0 13px; }
 .btn {
@@ -197,7 +213,7 @@ dialog::backdrop { background: #1b291db3; }
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 479px) {
-  .intro { flex-wrap: wrap; }
+  .section-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .toolbar { margin-top: 16px; }
 }
 @media (max-width: 340px) {

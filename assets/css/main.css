@@ -237,6 +237,11 @@ blockquote {
   opacity: 0.95;
 }
 
+@media (max-width: 359px) {
+  #navbar.navbar-expand .navbar-nav .nav-link {
+    padding-inline: 0.3rem;
+  }
+}
 .navbar .dropdown-menu {
   background-color: var(--global-bg-color);
   border: 1px solid var(--global-divider-color);
