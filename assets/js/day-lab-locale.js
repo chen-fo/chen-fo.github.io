@@ -9,6 +9,7 @@
     'Places': '足迹',
     'Writing': '我的创作',
     'Books & Music': '书与音乐',
+    'Playlists': '歌单',
     'Language': '语言',
     'Recipes and everyday DIY projects, with materials, quantities and methods.': '记录配方和日常手作的材料、用量与做法。',
     'Choose a project to see its materials and steps, or share your own version in the comments.': '选择一个项目查看材料和做法，也可以在评论里分享你自己的版本。',

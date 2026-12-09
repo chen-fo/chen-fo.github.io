@@ -65,6 +65,60 @@ main { padding-block: clamp(24px, 5vw, 42px) 64px; }
 .section-nav a:hover { background: var(--tint); }
 .section-nav a[aria-current="page"] { color: #fff; background: var(--green); }
 .section-empty { padding: 20px 0; color: var(--muted); }
+.playlist {
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.playlist summary {
+  display: grid;
+  grid-template-columns: clamp(72px, 18vw, 112px) minmax(0, 1fr) 40% auto;
+  gap: clamp(12px, 3vw, 22px);
+  align-items: center;
+  padding: 12px 18px 12px 12px;
+  border-radius: inherit;
+  list-style: none;
+}
+.playlist summary::-webkit-details-marker { display: none; }
+.playlist-artwork { display: block; width: 100%; height: auto; border-radius: 8px; }
+.playlist summary strong { font-size: 1.17rem; }
+html:lang(en) .playlist-copy > [lang="zh-CN"],
+html:lang(zh) .playlist-copy > [lang="en"] { display: none; }
+.playlist-doodles {
+  height: clamp(72px, 12vw, 100px);
+  background: url("../img/playlists/music-doodles.webp") center / contain no-repeat;
+  pointer-events: none;
+}
+@media (max-width: 575px) {
+  .playlist summary { grid-template-columns: 72px minmax(0, 1fr) 25% auto; gap: 9px; }
+  .playlist summary strong { font-size: 1.05rem; }
+  /* Frame the record from the doodle strip beside the title on small screens. */
+  .playlist-doodles {
+    justify-self: center;
+    width: min(100%, 90px);
+    height: auto;
+    aspect-ratio: 6 / 5;
+    background-size: 250% auto;
+    background-position: 28% center;
+  }
+}
+@media (max-width: 359px) {
+  .playlist summary { grid-template-columns: 64px minmax(0, 1fr) 20% auto; gap: 8px; }
+}
+.playlist summary::after {
+  content: "";
+  width: .6em;
+  height: .6em;
+  border: solid var(--green);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.playlist[open] summary::after { transform: rotate(225deg); }
+.playlist-content { border-top: 1px solid var(--line); padding: 16px 20px; }
+.music-tracks { margin: 12px 0 0; padding-inline-start: 2em; }
+.music-tracks li { padding-block: 6px; }
 .language-switch {
   display: inline-flex;
   align-items: stretch;

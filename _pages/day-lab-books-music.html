@@ -4,5 +4,54 @@ title: Books & Music
 permalink: /day-lab/books-music/
 day_lab_order: 4
 description: Book recommendations and music to share.
+playlists:
+  - title: Years of Pilgrimage
+    cover: /assets/img/playlists/xun-li-zhi-nian.png
+    description: |-
+      I don’t go looking, and I’m in no hurry to arrive.
+      I only hope that on the day you appear, memory finds its way back too.
+    zh:
+      title: 巡礼之年
+      description: |-
+        我不刻意寻找，也不急于抵达。
+        只愿你出现那天，记忆也恰好归来。
+    tracks:
+      - title: Heroes
+        artist: David Bowie
+        url: https://c6.y.qq.com/base/fcgi-bin/u?__=H2bm7d4IgWCD
+      - title: Here, There and Everywhere (Live)
+        artist: Paul McCartney
+        url: https://c6.y.qq.com/base/fcgi-bin/u?__=UMXbJ2m8qkjH
 ---
+{% if page.playlists.size > 0 %}
+<section aria-labelledby="playlists-title">
+  <h2 id="playlists-title" data-i18n>Playlists</h2>
+  {% for playlist in page.playlists %}
+    <details class="playlist">
+      <summary>
+        <img class="playlist-artwork" src="{{ playlist.cover | relative_url | escape }}" alt="" width="112" height="112">
+        <strong class="playlist-copy">
+          <span lang="en">{{ playlist.title | escape }}</span>
+          <span lang="zh-CN">{{ playlist.zh.title | default: playlist.title | escape }}</span>
+        </strong>
+        <span class="playlist-doodles" aria-hidden="true"></span>
+      </summary>
+      <div class="playlist-content">
+        <p class="playlist-copy playlist-intro">
+          <span lang="en">{{ playlist.description | escape | newline_to_br }}</span>
+          <span lang="zh-CN">{{ playlist.zh.description | default: playlist.description | escape | newline_to_br }}</span>
+        </p>
+        <ol class="music-tracks">
+          {% for track in playlist.tracks %}
+            <li>
+              <a href="{{ track.url | escape }}">{{ track.title | escape }}</a>{% if track.artist %}<span class="muted"> · {{ track.artist | escape }}</span>{% endif %}
+            </li>
+          {% endfor %}
+        </ol>
+      </div>
+    </details>
+  {% endfor %}
+</section>
+{% else %}
 <p class="section-empty" data-i18n>No book or music recommendations yet.</p>
+{% endif %}
