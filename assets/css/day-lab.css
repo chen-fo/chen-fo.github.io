@@ -118,7 +118,19 @@ html:lang(zh) .playlist-copy > [lang="en"] { display: none; }
 .playlist[open] summary::after { transform: rotate(225deg); }
 .playlist-content { border-top: 1px solid var(--line); padding: 16px 20px; }
 .music-tracks { margin: 12px 0 0; padding-inline-start: 2em; }
-.music-tracks li { padding-block: 6px; }
+.music-tracks li { padding: 6px 8px; border-radius: 7px; scroll-margin-block: 18vh; }
+.music-tracks li[data-sprout-current] { background: var(--tint); }
+.music-tracks li.sprout-point { outline: 2px solid var(--green); outline-offset: 2px; }
+.track-ask {
+  margin-inline-start: .4em;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
+  color: var(--green);
+  font-size: .82em;
+}
+.track-ask:hover, .track-ask:focus-visible { border-color: var(--green); }
 .language-switch {
   display: inline-flex;
   align-items: stretch;

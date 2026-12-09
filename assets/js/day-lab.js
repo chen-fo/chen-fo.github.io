@@ -91,6 +91,7 @@
       return item;
     }));
     byId('detail').hidden = !selected;
+    byId('detail').dataset.recipeId = selectedId || '';
     if (selected) {
       renderDetail(selected);
     } else {
@@ -105,6 +106,9 @@
       history.replaceState(history.state, '', url);
     }
     document.dispatchEvent(new CustomEvent('day-lab:select', { detail: { projectId, lang: locale.language } }));
+    document.dispatchEvent(new CustomEvent('sprout:reading', {
+      detail: projectId ? {kind: 'recipe', recipeId: projectId} : {kind: 'page'}
+    }));
   }
 
   function materialRows(ingredients) {
