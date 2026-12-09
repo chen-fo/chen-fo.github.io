@@ -2,13 +2,22 @@
   'use strict';
 
   const chinese = {
-    'Main navigation': '主导航',
-    'about': '关于我',
-    'blog': '博客',
-    'day lab': '生活实验室',
+    'About': '关于我',
+    'Day Lab': '生活实验室',
+    'Day Lab sections': '生活实验室栏目',
+    'Recipes & DIY': '配方与手作',
+    'Places': '足迹',
+    'Writing': '我的创作',
+    'Books & Music': '书与音乐',
     'Language': '语言',
-    'A notebook for recipes and everyday DIY projects. Keep track of materials, quantities, methods and results.': '记录配方和日常手作的材料、用量、做法和试验结果。',
-    'A notebook for recipes and everyday DIY. Choose a project, then share how it turned out or attach your own variation in a comment.': '这里记录配方和日常手作。选一个项目，在评论里聊聊效果，也可以附上你改过的配方。',
+    'Recipes and everyday DIY projects, with materials, quantities and methods.': '记录配方和日常手作的材料、用量与做法。',
+    'Choose a project to see its materials and steps, or share your own version in the comments.': '选择一个项目查看材料和做法，也可以在评论里分享你自己的版本。',
+    'Restaurant visits and travel notes.': '探店与旅行记录。',
+    'Original novels and short stories.': '原创小说与短篇故事。',
+    'Book recommendations and music to share.': '书籍推荐与音乐分享。',
+    'No restaurant or travel notes yet.': '还没有探店或旅行记录。',
+    'No stories or novel chapters published yet.': '暂时还没有发布小说或短篇故事。',
+    'No book or music recommendations yet.': '暂时还没有分享书籍或音乐。',
     'Projects': '项目',
     'Filter projects': '筛选项目',
     'Search projects or materials…': '搜索项目或材料…',
@@ -103,7 +112,7 @@
 
   function updatePage() {
     document.documentElement.lang = language;
-    document.title = englishTitle.replace(/^day lab/i, text('day lab'));
+    document.title = englishTitle.split(' | ').map(text).join(' | ');
     for (const { element, attribute, english } of labels) {
       if (attribute) element.setAttribute(attribute, text(english));
       else element.textContent = text(english);

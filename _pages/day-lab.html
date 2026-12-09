@@ -1,111 +1,70 @@
 ---
-layout: none
-title: day lab
+layout: day-lab
+title: Recipes & DIY
 permalink: /day-lab/
-description: A notebook for recipes and everyday DIY projects. Keep track of materials, quantities, methods and results.
+day_lab_order: 1
+description: Recipes and everyday DIY projects, with materials, quantities and methods.
 ---
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#f7f5ef">
-    <meta name="description" content="{{ page.description | escape }}" data-i18n-content>
-    <title>{{ page.title }} | {{ site.first_name }} {{ site.last_name }}</title>
-    <link rel="canonical" href="{{ page.url | absolute_url }}">
-    <link rel="stylesheet" href="{{ '/assets/css/day-lab.css' | relative_url }}?v={{ site.time | date: '%s' }}">
-    <link rel="stylesheet" href="{{ '/assets/css/day-lab-community.css' | relative_url }}?v={{ site.time | date: '%s' }}">
-    <script src="{{ '/assets/js/day-lab-locale.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
-    <noscript><style>.requires-js { display: none !important; }</style></noscript>
-  </head>
-  <body>
-    {% include site-assistant.html %}
-    <header class="site-header">
-      <div class="header-inner">
-        <a class="site-name" href="{{ '/' | relative_url }}">{{ site.first_name }} {{ site.last_name }}</a>
-        <nav aria-label="Main navigation" data-i18n-aria-label>
-          <a href="{{ '/' | relative_url }}" data-i18n>about</a>
-          <a href="{{ '/blog/' | relative_url }}" data-i18n>blog</a>
-        </nav>
-      </div>
-    </header>
+<p class="section-description muted" data-i18n>Choose a project to see its materials and steps, or share your own version in the comments.</p>
 
-    <main>
-      <div class="intro">
-        <div>
-          <div class="intro-heading">
-            <h1><span aria-hidden="true">🧪</span> <span data-i18n>day lab</span></h1>
-            <div class="language-switch requires-js" role="group" aria-label="Language" data-i18n-aria-label>
-              <button type="button" lang="en" data-day-lab-language="en" aria-pressed="true">English</button>
-              <button type="button" lang="zh-CN" data-day-lab-language="zh-CN" aria-pressed="false">中文</button>
-            </div>
-          </div>
-          <p class="muted" data-i18n>A notebook for recipes and everyday DIY. Choose a project, then share how it turned out or attach your own variation in a comment.</p>
-        </div>
+<div class="requires-js">
+  <div id="catalog-tools" class="toolbar" hidden>
+    <button class="btn primary" id="catalog-add" type="button">Add recipe</button>
+    <button class="btn" id="catalog-edit" type="button" hidden>Edit selected recipe</button>
+  </div>
+  <div id="filters" class="toolbar" role="group" aria-label="Filter projects" data-i18n-aria-label></div>
+  <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials" data-i18n-placeholder data-i18n-aria-label>
+  <div id="tiles" class="tiles" role="group" aria-label="Projects" data-i18n-aria-label></div>
+  <section id="detail" class="card" tabindex="-1" aria-label="Project details" data-i18n-aria-label>
+    <div id="recipe-body"></div>
+    <details id="recipe-likes">
+      <summary>👍 <span data-i18n>Like this recipe</span><span id="recipe-like-count"></span></summary>
+      {% if site.day_lab_unified_auth %}
+      <div id="recipe-like-widget" class="day-lab-reaction">
+        <button id="day-lab-like-button" class="btn" type="button" aria-pressed="false" hidden></button>
+        <p class="hint" id="day-lab-like-status" role="status"></p>
       </div>
+      {% else %}
+      <div id="recipe-like-widget"></div>
+      {% endif %}
+      <a id="recipe-like-fallback" hidden data-i18n>Open recipe reactions</a>
+    </details>
+  </section>
+  {% include day-lab-community.html %}
+</div>
 
-      <div class="requires-js">
-        <div id="catalog-tools" class="toolbar" hidden>
-          <button class="btn primary" id="catalog-add" type="button">Add recipe</button>
-          <button class="btn" id="catalog-edit" type="button" hidden>Edit selected recipe</button>
-        </div>
-        <div id="filters" class="toolbar" role="group" aria-label="Filter projects" data-i18n-aria-label></div>
-        <input id="search" class="search" type="search" placeholder="Search projects or materials…" aria-label="Search projects or materials" data-i18n-placeholder data-i18n-aria-label>
-        <div id="tiles" class="tiles" role="group" aria-label="Projects" data-i18n-aria-label></div>
-        <section id="detail" class="card" tabindex="-1" aria-label="Project details" data-i18n-aria-label>
-          <div id="recipe-body"></div>
-          <details id="recipe-likes">
-            <summary>👍 <span data-i18n>Like this recipe</span><span id="recipe-like-count"></span></summary>
-            {% if site.day_lab_unified_auth %}
-            <div id="recipe-like-widget" class="day-lab-reaction">
-              <button id="day-lab-like-button" class="btn" type="button" aria-pressed="false" hidden></button>
-              <p class="hint" id="day-lab-like-status" role="status"></p>
-            </div>
-            {% else %}
-            <div id="recipe-like-widget"></div>
-            {% endif %}
-            <a id="recipe-like-fallback" hidden data-i18n>Open recipe reactions</a>
-          </details>
-        </section>
-        {% include day-lab-community.html %}
-      </div>
-
-      <noscript>
-        {% assign catalog_languages = 'en,zh-CN' | split: ',' %}
-        {% for language in catalog_languages %}
-          <details class="card" lang="{{ language }}"{% if language == 'en' %} open{% endif %}>
-            {% if language == 'en' %}
-              <summary>English recipes</summary>
-              <p class="muted">Enable JavaScript to search recipes and join the discussion.</p>
-            {% else %}
-              <summary>中文配方</summary>
-              <p class="muted">启用 JavaScript 即可搜索配方、参与讨论。</p>
-            {% endif %}
-            {% for project in site.data.day_lab %}
-              {% if language == 'zh-CN' %}
-                {% assign recipe = project.zh | default: project %}
-              {% else %}
-                {% assign recipe = project %}
-              {% endif %}
-              <details class="trial">
-                <summary>{{ project.emoji | escape }} {{ recipe.name | escape }}</summary>
-                <ul>
-                  {% for item in recipe.ingredients %}
-                    <li>{{ item[0] | escape }} · {{ item[1] | escape }}</li>
-                  {% endfor %}
-                </ul>
-                <p class="steps">{{ recipe.steps | escape }}</p>
-                {% if recipe.tip %}<p class="muted">{{ recipe.tip | escape }}</p>{% endif %}
-              </details>
+<noscript>
+  {% assign catalog_languages = 'en,zh-CN' | split: ',' %}
+  {% for language in catalog_languages %}
+    <details class="card" lang="{{ language }}"{% if language == 'en' %} open{% endif %}>
+      {% if language == 'en' %}
+        <summary>English recipes</summary>
+        <p class="muted">Enable JavaScript to search recipes and join the discussion.</p>
+      {% else %}
+        <summary>中文配方</summary>
+        <p class="muted">启用 JavaScript 即可搜索配方、参与讨论。</p>
+      {% endif %}
+      {% for project in site.data.day_lab %}
+        {% if language == 'zh-CN' %}
+          {% assign recipe = project.zh | default: project %}
+        {% else %}
+          {% assign recipe = project %}
+        {% endif %}
+        <details class="trial">
+          <summary>{{ project.emoji | escape }} {{ recipe.name | escape }}</summary>
+          <ul>
+            {% for item in recipe.ingredients %}
+              <li>{{ item[0] | escape }} · {{ item[1] | escape }}</li>
             {% endfor %}
-          </details>
-        {% endfor %}
-      </noscript>
+          </ul>
+          <p class="steps">{{ recipe.steps | escape }}</p>
+          {% if recipe.tip %}<p class="muted">{{ recipe.tip | escape }}</p>{% endif %}
+        </details>
+      {% endfor %}
+    </details>
+  {% endfor %}
+</noscript>
 
-    </main>
-
-    <div id="notice" role="status"></div>
-    <script id="lab-catalog" type="application/json">{{ site.data.day_lab | jsonify | replace: '<', '\u003c' }}</script>
-    <script src="{{ '/assets/js/day-lab.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
-  </body>
-</html>
+<div id="notice" role="status"></div>
+<script id="lab-catalog" type="application/json">{{ site.data.day_lab | jsonify | replace: '<', '\u003c' }}</script>
+<script src="{{ '/assets/js/day-lab.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>

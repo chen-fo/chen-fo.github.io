@@ -56,7 +56,7 @@ rss_icon: true
 # -----------------------------------------------------------------------------
 
 navbar_fixed: true
-navbar_compact: true # Show About and Blog in the navigation menu
+navbar_compact: true # Show About, Research, and Blog in the navigation menu
 footer_fixed: true
 
 # Dimensions
