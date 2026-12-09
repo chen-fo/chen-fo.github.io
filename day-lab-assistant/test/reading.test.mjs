@@ -11,7 +11,7 @@ const playlist = {id:'pilgrimage', path:page, title:'Years of Pilgrimage', descr
     {id:'heroes', title:'Heroes', artist:'David Bowie', zh:{artist:'大卫·鲍伊'}},
     {id:'live', title:'Here, There and Everywhere (Live)', artist:'Paul McCartney', zh:{artist:'保罗·麦卡特尼'}}]};
 const library = {documents:[{path:'/research/', title:'Research', sections:[
-  {heading:'Trials', anchor:'real-robot-tests', text:'The tactile gripper needed two trials to succeed.'}
+  {heading:'Trials', anchor:'real-robot-tests', text:'The tactile gripper needed two trials to succeed.\nRead our newsletter.'}
 ]}], playlists:[playlist]};
 
 function visitor(t) {
@@ -68,6 +68,7 @@ test('cross-site search cites a separate public page during an outage, and ignor
   assert.match(result.answer, /out of credit/);
   assert.match(result.answer, /\/research\/#real-robot-tests/);
   assert.match(result.answer, /two trials/);
+  assert.doesNotMatch(result.answer, /newsletter/);
   const ref = JSON.parse(modelCalls[0].messages.at(-1).content).publishedSiteReference;
   assert.doesNotMatch(ref, /Focused song|Open playlist/);
   assert.equal((await ask('Who sings this song?',{pagePath:page,playlistId:'invalid id'})).status,400);

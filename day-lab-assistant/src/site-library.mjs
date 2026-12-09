@@ -10,7 +10,7 @@ function localURL(origin, path, anchor) {
 const stopWords = new Set('a an and are as at be by can could did do does for from has have how i in is it me my of on or please show that the there these this those to was what which who why with you your tell site fanke'.split(' '));
 const topicNames = [
   [/站主|陈凡可|fanke/i, 'about'], [/研究|research/i, 'research'], [/研究方向|研究兴趣/, 'interests'], [/论文|发表|文章名|publications?|papers?/i, 'publications'],
-  [/实习|internships?/i, 'internships'], [/教育|博士|导师|同济/, 'phd tongji advisor'],
+  [/实习|internships?/i, 'internships intern'], [/教育|博士|导师|同济/, 'phd tongji advisor'],
   [/机器人|机械臂|真机|robot/i, 'robot manipulation'], [/测试|实验视频|trials?/i, 'trials tests'],
   [/强化学习|多智能体/, 'reinforcement learning multi-agent'], [/博客|博文|blog/i, 'blog'],
   [/歌单|歌手|曲目|音乐/, 'playlist music'], [/足迹|餐馆|餐厅|旅行|旅游|打卡/, 'places travel restaurant'],
@@ -28,6 +28,23 @@ function tokens(query) {
     if (pattern.test(query)) for (const word of expansion.split(' ')) terms.add(word);
   }
   return [...terms].slice(0, 100);
+}
+
+// Keep short source quotes readable when a section also contains contact links or other paragraphs.
+export function sourceExcerpts(matches, question) {
+  if (!matches?.[0]?.score) return [];
+  const threshold = matches[0].score * 0.7;
+  const words = tokens(question);
+  const result = [];
+  for (const match of matches) {
+    if (match.score < threshold || result.some(s => s.url === match.url)) continue;
+    const lines = match.text.split(/\n+/).filter(Boolean);
+    const relevant = lines.filter(line => words.some(w => line.toLowerCase().includes(w)));
+    const excerpt = (relevant.length ? relevant : lines).slice(0, 3).join('\n');
+    result.push({title: match.heading || match.title, url: match.url, text: excerpt});
+    if (result.length === 2) break;
+  }
+  return result;
 }
 
 export function searchLibrary(library, origin, question, pagePath, structured = []) {

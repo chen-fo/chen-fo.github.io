@@ -1,4 +1,5 @@
 import {loadSiteContext} from './site-context.mjs';
+import {sourceExcerpts} from './site-library.mjs';
 import {DiscussionError, discussionReaction, postDiscussionComment} from './discussions.mjs';
 
 const encoder = new TextEncoder();
@@ -469,14 +470,14 @@ async function chat(request, env, origin) {
   if (result.error === 'provider_quota') {
     // Visitors can still read matching public passages while the model is out of credit.
     const sources = context.community
-      ? context.community.entries.slice(0, 2).map(e => ({title:e.author, text:e.body, url:e.source}))
-      : context.matches?.filter(m => m.score > 0).slice(0, 2);
+      ? context.community.entries.slice(0, 2).map(e => ({title: e.author, text: e.body || e.recipe?.name || '', url: e.source}))
+      : sourceExcerpts(context.matches, location.questions.at(-1));
     if (sources?.length) {
       const zh = context.reading?.zh ?? location.language === 'zh-CN';
       const notice = zh ? '模型额度用完了。我帮你翻到了这些原文：' : 'The model is out of credit. I found these passages on the site:';
       const excerpts = sources.map(s => {
         const label = (s.title || (zh ? '原文' : 'Source')).replace(/[\[\]\n]/g, ' ');
-        const quote = s.text.replace(/\s+/g, ' ').trim();
+        const quote = s.text.trim();
         return '[' + label + '](' + s.url + ')\n' + (quote.length > 340 ? quote.slice(0, 339) + '…' : quote);
       });
       return json(origin, {answer: [notice, ...excerpts].join('\n\n'), ...unlimitedChat});
