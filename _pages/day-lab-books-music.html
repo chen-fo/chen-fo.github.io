@@ -18,9 +18,17 @@ playlists:
     tracks:
       - title: Heroes
         artist: David Bowie
+        artist_url: https://en.wikipedia.org/wiki/David_Bowie
+        zh:
+          artist: 大卫·鲍伊
+          artist_url: https://bkso.baidu.com/item/大卫·鲍伊/6409859
         url: https://c6.y.qq.com/base/fcgi-bin/u?__=H2bm7d4IgWCD
       - title: Here, There and Everywhere (Live)
         artist: Paul McCartney
+        artist_url: https://en.wikipedia.org/wiki/Paul_McCartney
+        zh:
+          artist: 保罗·麦卡特尼
+          artist_url: https://bkso.baidu.com/item/保罗·麦卡特尼/4511760
         url: https://c6.y.qq.com/base/fcgi-bin/u?__=UMXbJ2m8qkjH
 ---
 {% if page.playlists.size > 0 %}
@@ -44,7 +52,18 @@ playlists:
         <ol class="music-tracks">
           {% for track in playlist.tracks %}
             <li>
-              <a href="{{ track.url | escape }}">{{ track.title | escape }}</a>{% if track.artist %}<span class="muted"> · {{ track.artist | escape }}</span>{% endif %}
+              <a href="{{ track.url | escape }}">{{ track.title | escape }}</a>
+              {% if track.artist %}
+                <span class="playlist-copy muted">
+                  ·
+                  {% if track.artist_url %}
+                    <a lang="en" href="{{ track.artist_url | escape }}">{{ track.artist | escape }}</a>
+                    <a lang="zh-CN" href="{{ track.zh.artist_url | default: track.artist_url | escape }}">{{ track.zh.artist | default: track.artist | escape }}</a>
+                  {% else %}
+                    {{ track.artist | escape }}
+                  {% endif %}
+                </span>
+              {% endif %}
             </li>
           {% endfor %}
         </ol>
