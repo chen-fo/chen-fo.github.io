@@ -278,8 +278,10 @@ test('the chat route sends public evidence as data and keeps each account’s tu
     const question = '陈凡可是谁';
     const text = '陈凡可是这个网站的站主。';
     modelAnswer = messages => {
-      assert.equal(messages.at(-1).content, question);
-      assert.match(messages[0].content, /Public biography/);
+      const evidence = JSON.parse(messages.at(-1).content);
+      assert.equal(evidence.visitorRequest, question);
+      assert.match(evidence.publishedSiteReference, /Public biography/);
+      assert.ok(!('publicDayLabComments' in evidence));
       assert.ok(!messages[0].content.includes('publicDayLabComments'));
       return text;
     };

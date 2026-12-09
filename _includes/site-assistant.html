@@ -1,17 +1,36 @@
 {% if site.site_assistant_api or include.preview %}
+{%- assign sections = page.url | split: '/' -%}
+{%- assign scene = 'home' -%}
+{%- case sections[1] -%}
+  {%- when 'research', 'publications', 'projects' -%}{%- assign scene = 'study' -%}
+  {%- when 'blog', 'news' -%}{%- assign scene = 'reading' -%}
+  {%- when 'day-lab' -%}
+    {%- case sections[2] -%}
+      {%- when 'books-music' -%}{%- assign scene = 'music' -%}
+      {%- when 'places' -%}{%- assign scene = 'travel' -%}
+      {%- when 'writing' -%}{%- assign scene = 'reading' -%}
+      {%- else -%}{%- assign scene = 'kitchen' -%}
+    {%- endcase -%}
+{%- endcase -%}
+{%- capture sprout_figure -%}
+  <span class="sprout-figure" aria-hidden="true">
+    <img class="sprout-body" src="{{ '/assets/img/site-assistant.png' | relative_url }}" width="64" height="64" alt="">
+    {% if scene == 'music' %}<span class="sprout-headphones"></span>{% endif %}
+    {% unless scene == 'home' %}<span class="sprout-prop"></span>{% endunless %}
+  </span>
+{%- endcapture -%}
 <link rel="stylesheet" href="{{ '/assets/css/site-assistant.css' | relative_url }}?v={{ site.time | date: '%s' }}">
-<aside id="site-assistant" class="site-assistant" hidden
+<aside id="site-assistant" class="site-assistant" data-sprout-scene="{{ scene }}" hidden
        data-api="{{ site.site_assistant_api | default: '' | escape }}"
        {% if include.preview %}data-preview{% endif %}>
   <button class="site-assistant-launch" type="button" aria-controls="site-assistant-panel"
           aria-expanded="false" aria-label="Chat with Sprout">
-    <img src="{{ '/assets/img/site-assistant.png' | relative_url }}" width="50" height="50" alt="">
-    <span class="site-assistant-badge" aria-hidden="true">AI</span>
+    {{ sprout_figure }}
     <span class="site-assistant-launch-title" data-assistant-text="title">Sprout</span>
   </button>
   <section id="site-assistant-panel" class="site-assistant-panel" aria-labelledby="site-assistant-title" hidden>
     <header class="site-assistant-head">
-      <img src="{{ '/assets/img/site-assistant.png' | relative_url }}" width="54" height="54" alt="">
+      {{ sprout_figure }}
       <div>
         <h2 id="site-assistant-title" data-assistant-text="title">Sprout</h2>
         <p id="site-assistant-caption"></p>
@@ -46,5 +65,6 @@
     </footer>
   </section>
 </aside>
+<script src="{{ '/assets/js/sprout-motion.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ '/assets/js/site-assistant.js' | relative_url }}?v={{ site.time | date: '%s' }}" async></script>
 {% endif %}

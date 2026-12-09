@@ -1,3 +1,4 @@
+import {libraryRows, readingContext, searchLibrary} from './site-library.mjs';
 import {loadCommunityContext} from './community-context.mjs';
 
 const cacheLifetime = 5 * 60 * 1000;
@@ -12,7 +13,16 @@ async function publicContent(origin) {
   if (!data || typeof data.about !== 'string' || !Array.isArray(data.posts) || !Array.isArray(data.recipes)) {
     throw new Error('Unexpected site context');
   }
-  cachedSource = {origin, expires: Date.now() + cacheLifetime, data};
+  // Older deployments do not advertise the library. The source URL is fixed here.
+  if (data.library === '/assets/data/site-library.json') {
+    const libraryResponse = await fetch(new URL('/assets/data/site-library.json', origin), {
+      redirect: 'manual', signal: AbortSignal.timeout(4000)
+    }).catch(() => null);
+    const library = libraryResponse?.ok ? await libraryResponse.json().catch(() => null) : null;
+    if (Array.isArray(library?.documents) && Array.isArray(library.playlists)) data.publicLibrary = library;
+  }
+  const lifetime = data.publicLibrary ? cacheLifetime : 15000;
+  cachedSource = {origin, expires: Date.now() + lifetime, data};
   return data;
 }
 
@@ -28,7 +38,7 @@ function recipeText(recipe, origin, chinese) {
   ].filter(Boolean).join('\n').slice(0, 1200);
 }
 
-export async function loadSiteContext(env, {pagePath, recipeId, language, questions} = {}) {
+export async function loadSiteContext(env, {pagePath, recipeId, playlistId, trackId, language, questions = []} = {}) {
   const {origin} = new URL(env.SITE_ORIGIN);
   const nav = [
     'About, research, publications, and internships: ' + origin + '/',
@@ -41,19 +51,25 @@ export async function loadSiteContext(env, {pagePath, recipeId, language, questi
     return {site: [...nav, 'Detailed public site content is temporarily unavailable.'].join('\n'), community};
   }
 
+  const question = questions.at(-1) || '';
+  const library = source.publicLibrary;
   const page = source.posts.find(post => post.path === pagePath);
   const posts = source.posts.filter(post => typeof post.path === 'string' && /^\/blog\//.test(post.path));
   const blog = posts.map(post => post.title + ' — ' + origin + post.path).join('\n').slice(0, 1400);
   const recipes = source.recipes
     .filter(recipe => typeof recipe?.id === 'string' && typeof recipe.name === 'string' && Array.isArray(recipe.ingredients));
-  const selected = recipes.find(recipe => recipe.id === recipeId);
+  const selected = pagePath === '/day-lab/' && recipes.find(recipe => recipe.id === recipeId);
+  const reading = readingContext({library, recipes, origin, pagePath, recipeId, playlistId, trackId, language, question});
+  const matches = library ? searchLibrary(library, origin, question, pagePath, libraryRows(library, recipes, origin, reading.zh ? 'zh-CN' : 'en')) : [];
   const chinese = language === 'zh-CN';
   const selectedText = selected ? 'Selected recipe\n' + recipeText(selected, origin, chinese) : '';
-  const otherRecipes = recipes.filter(recipe => recipe !== selected)
+  const otherRecipes = library ? '' : recipes.filter(recipe => recipe !== selected)
     .map(recipe => recipeText(recipe, origin, chinese)).join('\n\n').slice(0, 5400);
 
   const site = [
     nav.join('\n'),
+    reading.text,
+    ...matches.map(m => [m.title, m.heading !== m.title ? m.heading : '', m.url, m.text].filter(Boolean).join('\n')),
     page ? ['Current blog article', page.title, page.excerpt].join('\n') : '',
     selectedText,
     ['About ' + source.name, source.about.slice(0, 3800), source.address, source.zhihu, source.linkedin,
@@ -62,5 +78,5 @@ export async function loadSiteContext(env, {pagePath, recipeId, language, questi
     blog ? 'Recent blog posts\n' + blog : '',
     otherRecipes ? 'Day Lab recipes\n' + otherRecipes : '',
   ].filter(Boolean).join('\n\n');
-  return {site, community};
+  return {site, community, reading, matches};
 }

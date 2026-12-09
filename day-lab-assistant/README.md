@@ -1,6 +1,8 @@
 # Site assistant deployment
 
-The Jekyll pages load the assistant when `site_assistant_api` in `_config.yml` contains the public Worker URL. The Worker reads the published website snapshot at `/assets/data/site-assistant.json`. Jekyll builds that snapshot from About, the blog index, and the Day Lab catalog.
+The Jekyll pages load the assistant when `site_assistant_api` in `_config.yml` contains the public Worker URL. Jekyll publishes the Day Lab recipe catalog and site summary at `/assets/data/site-assistant.json`, and the searchable text of public pages and playlists at `/assets/data/site-library.json`. The latter includes section links, local video subtitles when available, and stable playlist and track IDs. Set `assistant_index: false` on a template or other page to omit it from the library.
+
+Sprout uses the current page and, when present, a public recipe, playlist or track ID to interpret references like “this one.” Song credits, track listings and recipe ingredients can be answered directly from the catalog. Other questions use matching passages and the site's model. If the provider reports an exhausted quota, Sprout can still show relevant source excerpts.
 
 For questions about community feedback, the Worker reads the public comment feed on the repository’s `day-lab-community` branch. GitHub Actions updates this feed when public discussions change. The assistant can cite comments, replies and attached recipes as soon as the updated feed reaches its cache.
 

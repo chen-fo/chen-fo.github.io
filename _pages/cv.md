@@ -1,5 +1,6 @@
 ---
 layout: cv
+assistant_index: false
 permalink: /cv/
 title: cv
 nav: true

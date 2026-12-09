@@ -4,6 +4,7 @@ sitemap: false
 ---
 {%- assign about = site.pages | where: 'url', '/' | first -%}
 {
+  "library": "/assets/data/site-library.json",
   "name": {{ site.first_name | append: ' ' | append: site.last_name | strip | jsonify }},
   "about": {{ about.content | strip_html | strip | truncate: 5000 | jsonify }},
   "address": {{ about.profile.address | strip_html | normalize_whitespace | jsonify }},

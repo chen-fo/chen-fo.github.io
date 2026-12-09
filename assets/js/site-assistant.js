@@ -67,9 +67,12 @@
     clear: ['New chat', '开始新对话'],
     messages: ['Conversation', '对话记录'],
     user: ['You', '你'],
-    welcome: ['I’m Sprout. I can help you find papers, blog posts, and Day Lab recipes or comments.', '我是小芽。想找论文、翻博客，或者看看 Day Lab 的配方和留言，都可以问我。'],
+    welcome: ['Hi, I’m Sprout. What caught your eye?', '嗨，我是小芽。你看到什么有意思的了？'],
     here: ['What recipes are in Day Lab?', 'Day Lab 有哪些配方？'],
     starter: ['What does Fanke work on?', '站主在研究什么？'],
+    trackQuestion: ['Who sings this song?', '这首歌是谁唱的？'],
+    playlistQuestion: ['Which songs are on this playlist?', '这张歌单有哪些歌？'],
+    recipeQuestion: ['What goes into this recipe?', '这份配方要用哪些材料？'],
     guest: ['Guest', '访客'],
     dataNotice: ['This site saves your chat history only in this browser.', '本站仅在你当前使用的浏览器中保存聊天记录。'],
     loading: ['Checking your session…', '正在检查登录状态…'],
@@ -117,6 +120,15 @@
   const zh = () => /^zh\b/i.test(language);
   const t = key => labels[key][zh() ? 1 : 0];
 
+  function readingContext() {
+    const recipeId = document.getElementById('detail')?.dataset.recipeId;
+    if (dayLab && recipeId) return {recipeId};
+    const playlist = document.querySelector('details[data-playlist-id][open][data-sprout-current]');
+    if (!playlist) return {};
+    const track = playlist.querySelector('[data-track-id][data-sprout-current]');
+    return {playlistId: playlist.dataset.playlistId, trackId: track?.dataset.trackId};
+  }
+
   function accountKey() {
     if (preview) return null;
     const account = viewer?.id ?? viewer?.login.toLowerCase();
@@ -135,7 +147,7 @@
       const link = document.createElement('a');
       link.textContent = match[1];
       link.href = match[2];
-      link.target = '_blank';
+      link.target = link.origin === location.origin ? '_self' : '_blank';
       link.rel = 'noopener noreferrer';
       target.append(link);
       last = match.index + match[0].length;
@@ -168,9 +180,12 @@
     dismiss.setAttribute('aria-label', t('close'));
     messageList.setAttribute('aria-label', t('messages'));
     look('#site-assistant-welcome').textContent = t('welcome');
-    suggest.textContent = t(dayLab ? 'here' : 'starter');
+    const reading = readingContext();
+    const suggestion = reading.trackId ? 'trackQuestion' : reading.playlistId ? 'playlistQuestion'
+      : reading.recipeId ? 'recipeQuestion' : dayLab ? 'here' : 'starter';
+    suggest.textContent = t(suggestion);
     suggest.disabled = checking;
-    input.placeholder = t('placeholder');
+    input.placeholder = reading.trackId || reading.playlistId || reading.recipeId ? t(suggestion) : t('placeholder');
     preferences.placeholder = t('styleExample');
     caption.textContent = preview ? t('preview') : checking ? t('loading') : viewer
       ? '@' + viewer.login + (viewer.owner ? ' · ' + t('owner') : '') : t('guest');
@@ -392,7 +407,7 @@
     const activeAttempt = ++attempt;
     const message = {role: 'user', content: question};
     const messages = recent.slice(-8).map(({role, content}) => ({role, content: content.slice(0, 1700)})).concat(message);
-    const recipeId = dayLab ? new URLSearchParams(location.search).get('recipe') : null;
+    const reading = readingContext();
     sending = true;
     error = '';
     input.value = '';
@@ -401,7 +416,7 @@
     render();
     try {
       const response = preview ? {answer: demo(question)} : await request('/chat', {
-        messages, pagePath: location.pathname, recipeId: recipeId || undefined,
+        messages, pagePath: location.pathname, ...reading,
         preferences: preferences.value.trim(), language: zh() ? 'zh-CN' : 'en'
       });
       if (attempt !== activeAttempt) return;
@@ -418,11 +433,40 @@
         sending = false;
         drawMessages();
         render();
+        const current = readingContext();
+        if (!error && reading.playlistId && reading.playlistId === current.playlistId && reading.trackId === current.trackId) {
+          const citedTracks = [...messageList.lastElementChild.querySelectorAll('a')].filter(link =>
+            link.origin === location.origin && link.pathname === location.pathname && link.hash.startsWith('#track-'));
+          if (new Set(citedTracks.map(link => link.hash)).size === 1) {
+            document.dispatchEvent(new CustomEvent('sprout:point', {detail: {id: citedTracks[0].hash.slice(1)}}));
+          }
+        }
       }
     }
   }
 
   launch.addEventListener('click', () => open());
+  document.addEventListener('sprout:reading', render);
+  document.addEventListener('sprout:ask', () => open());
+  messageList.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+        link.origin !== location.origin || link.pathname !== location.pathname) return;
+    const target = document.getElementById(link.hash.slice(1));
+    if (target?.matches('[data-track-id], details[data-playlist-id]')) {
+      event.preventDefault();
+      close();
+      if (link.hash !== location.hash) history.pushState(history.state, '', link.hash);
+      document.dispatchEvent(new CustomEvent('sprout:point', {detail: {id: target.id, navigate: true}}));
+    } else if (dayLab) {
+      const projectId = new URL(link.href).searchParams.get('recipe');
+      if (projectId && !link.hash) {
+        event.preventDefault();
+        close();
+        document.dispatchEvent(new CustomEvent('day-lab:open-recipe', {detail: {projectId}}));
+      }
+    }
+  });
   dismiss.addEventListener('click', close);
   drawer.addEventListener('keydown', event => {
     if (event.key === 'Escape') {

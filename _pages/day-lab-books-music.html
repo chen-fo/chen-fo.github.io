@@ -5,7 +5,8 @@ permalink: /day-lab/books-music/
 day_lab_order: 4
 description: Book recommendations and music to share.
 playlists:
-  - title: Years of Pilgrimage
+  - id: years-of-pilgrimage
+    title: Years of Pilgrimage
     cover: /assets/img/playlists/xun-li-zhi-nian.png
     description: |-
       I don’t go looking, and I’m in no hurry to arrive.
@@ -16,14 +17,16 @@ playlists:
         我不刻意寻找，也不急于抵达。
         只愿你出现那天，记忆也恰好归来。
     tracks:
-      - title: Heroes
+      - id: heroes
+        title: Heroes
         artist: David Bowie
         artist_url: https://en.wikipedia.org/wiki/David_Bowie
         zh:
           artist: 大卫·鲍伊
           artist_url: https://bkso.baidu.com/item/大卫·鲍伊/6409859
         url: https://c6.y.qq.com/base/fcgi-bin/u?__=H2bm7d4IgWCD
-      - title: Here, There and Everywhere (Live)
+      - id: here-there-and-everywhere-live
+        title: Here, There and Everywhere (Live)
         artist: Paul McCartney
         artist_url: https://en.wikipedia.org/wiki/Paul_McCartney
         zh:
@@ -35,7 +38,9 @@ playlists:
 <section aria-labelledby="playlists-title">
   <h2 id="playlists-title" data-i18n>Playlists</h2>
   {% for playlist in page.playlists %}
-    <details class="playlist">
+    {% assign fallback_id = 'list-' | append: forloop.index %}
+    {% assign playlist_id = playlist.id | default: fallback_id %}
+    <details class="playlist" id="playlist-{{ playlist_id | escape }}" data-playlist-id="{{ playlist_id | escape }}">
       <summary>
         <img class="playlist-artwork" src="{{ playlist.cover | relative_url | escape }}" alt="" width="112" height="112">
         <strong class="playlist-copy">
@@ -51,7 +56,9 @@ playlists:
         </p>
         <ol class="music-tracks">
           {% for track in playlist.tracks %}
-            <li>
+            {% assign fallback_id = playlist_id | append: '-track-' | append: forloop.index %}
+            {% assign track_id = track.id | default: fallback_id %}
+            <li id="track-{{ track_id | escape }}" data-track-id="{{ track_id | escape }}" tabindex="-1">
               <a href="{{ track.url | escape }}">{{ track.title | escape }}</a>
               {% if track.artist %}
                 <span class="playlist-copy muted">
@@ -64,6 +71,11 @@ playlists:
                   {% endif %}
                 </span>
               {% endif %}
+              {% if site.site_assistant_api %}
+                <button type="button" class="track-ask playlist-copy" hidden>
+                  <span lang="en">Ask Sprout</span><span lang="zh-CN">问小芽</span>
+                </button>
+              {% endif %}
             </li>
           {% endfor %}
         </ol>
@@ -71,6 +83,7 @@ playlists:
     </details>
   {% endfor %}
 </section>
+<script src="{{ '/assets/js/day-lab-music.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 {% else %}
 <p class="section-empty" data-i18n>No book or music recommendations yet.</p>
 {% endif %}
