@@ -2,7 +2,8 @@ import {loadSiteContext} from './site-context.mjs';
 import {sourceExcerpts} from './site-library.mjs';
 import {DiscussionError, discussionReaction, postDiscussionComment} from './discussions.mjs';
 import {
-  ContentError, readContentImage, readOwnerContent, readPublishedContent, uploadContentImage, writeOwnerContent
+  ContentError, readContentImage, readOwnerContent, readOwnerDoodleIcons, readPublishedContent,
+  saveOwnerDoodleIcon, uploadContentImage, writeOwnerContent
 } from './content.mjs';
 import {readSproutUsage, reserveSproutCall, setSproutAllowance, validSproutAllowance} from './sprout-usage.mjs';
 
@@ -630,6 +631,13 @@ async function manageDayLab(request, path, env, settings) {
   if (path === '/day-lab/admin/content' && request.method === 'PUT') {
     const change = await bodyJson(request, 192 * 1024);
     return json(settings.origin, await writeOwnerContent(env.DB, change));
+  }
+  if (path === '/day-lab/admin/icons' && request.method === 'GET') {
+    return json(settings.origin, await readOwnerDoodleIcons(env.DB));
+  }
+  if (path === '/day-lab/admin/icons' && request.method === 'POST') {
+    const icon = await bodyJson(request, 4096);
+    return json(settings.origin, await saveOwnerDoodleIcon(env.DB, icon), 201);
   }
   if (path === '/day-lab/admin/image' && request.method === 'POST') {
     return json(settings.origin, await uploadContentImage(request, env), 201);

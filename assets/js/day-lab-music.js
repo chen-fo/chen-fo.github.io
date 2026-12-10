@@ -134,7 +134,8 @@
     }
     const title = element('strong', 'playlist-copy');
     label(title, data.title, data.zh?.title);
-    const doodles = element('span', 'playlist-doodles');
+    const doodles = window.playlistDoodles?.render(data.doodles, {imageUrl: window.dayLabContentUrl}) ??
+      element('span', 'playlist-doodles');
     doodles.setAttribute('aria-hidden', 'true');
     heading.append(title, doodles);
 

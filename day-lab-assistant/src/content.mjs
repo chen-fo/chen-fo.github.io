@@ -9,6 +9,9 @@ const imagePath = '/day-lab/image/';
 const maxImageBytes = 3 * 1024 * 1024;
 const imagePartBytes = 512 * 1024;
 const imageMime = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+const doodleSlots = new Set(['upper-left', 'upper-middle', 'upper-right', 'lower-left', 'lower-right']);
+const iconGraphemes = new Intl.Segmenter();
+const assetIconPath = /^\/assets\/(?:[\p{L}\p{N}_-]+\/)*[\p{L}\p{N}_.-]+\.(?:png|jpe?g|webp|gif|avif|svg)$/iu;
 
 export class ContentError extends Error {
   constructor(code, status) {
@@ -66,6 +69,50 @@ function image(value, required = false) {
     requireValid(result.startsWith(imagePath) && imageKey.test(result.slice(imagePath.length)));
   }
   return result;
+}
+
+function normalizeDoodleIcon(value) {
+  const {name, nameZh, emoji, url} = record(value);
+  const title = field(name, 80, true);
+  const chineseTitle = field(nameZh, 80);
+  const glyph = field(emoji, 24);
+  const iconUrl = image(url);
+  requireValid(Boolean(glyph) !== Boolean(iconUrl));
+  if (glyph) {
+    requireValid(/[\p{L}\p{N}\p{P}\p{S}]/u.test(glyph) && [...iconGraphemes.segment(glyph)].length === 1);
+  } else {
+    requireValid(iconUrl.startsWith(imagePath) || assetIconPath.test(iconUrl));
+  }
+  return {name: title, ...(chineseTitle ? {nameZh: chineseTitle} : {}), ...(glyph ? {emoji: glyph} : {url: iconUrl})};
+}
+
+function normalizeDoodles(value) {
+  const slots = Object.entries(record(value));
+  return Object.fromEntries(slots.map(([slot, icon]) => {
+    requireValid(doodleSlots.has(slot));
+    return [slot, normalizeDoodleIcon(icon)];
+  }));
+}
+
+async function requireUploadedDoodle(db, url) {
+  if (!url?.startsWith(imagePath)) return;
+  const key = url.slice(imagePath.length);
+  requireValid(await db.prepare('SELECT key FROM day_lab_images WHERE key = ?').bind(key).first());
+}
+
+export async function readOwnerDoodleIcons(db) {
+  const {results} = await db.prepare('SELECT id, data FROM day_lab_doodle_icons ORDER BY created_at DESC, id').all();
+  return {icons: results.map(row => ({id: row.id, ...JSON.parse(row.data)}))};
+}
+
+export async function saveOwnerDoodleIcon(db, value) {
+  const icon = normalizeDoodleIcon(value);
+  await requireUploadedDoodle(db, icon.url);
+  const row = await db.prepare(
+    `INSERT INTO day_lab_doodle_icons (id, data, created_at) VALUES (?, ?, ?)
+     ON CONFLICT (data) DO UPDATE SET data = excluded.data RETURNING id`
+  ).bind(crypto.randomUUID(), JSON.stringify(icon), Date.now()).first();
+  return {icon: {id: row.id, ...icon}};
 }
 
 function blockData(value, publish, academic) {
@@ -158,7 +205,8 @@ function normalizeData(kind, id, data, publish) {
     return {
       title, cover: image(data.cover), coverAlt: field(data.coverAlt, 500), description: field(data.description, 5000),
       zh: {title: zhTitle, description: field(zh.description, 5000)},
-      tracks: trackData(data.tracks, publish), order
+      tracks: trackData(data.tracks, publish), order,
+      ...(data.doodles === undefined ? {} : {doodles: normalizeDoodles(data.doodles)})
     };
   }
 
@@ -273,6 +321,10 @@ export async function writeOwnerContent(db, {id, kind, data, action}) {
   requireValid(action === 'draft' || action === 'publish');
   const publish = action === 'publish';
   const normalized = normalizeData(kind, id, data, publish);
+  if (normalized.doodles) {
+    const urls = new Set(Object.values(normalized.doodles).map(icon => icon.url).filter(Boolean));
+    await Promise.all([...urls].map(url => requireUploadedDoodle(db, url)));
+  }
   const publishingRecipe = publish && kind === 'recipe';
   if (publish && kind === 'post' && normalized.section === dailySection) normalized.lastPublishedAt = now;
   const assignments = publish ? 'draft = NULL, live = excluded.live' : 'draft = excluded.draft, ' + retainDailyDate;
@@ -385,6 +437,8 @@ export async function readContentImage(env, key, owner) {
              WHERE key = 'url' AND atom = ?3 AND
                (path LIKE '$.blocks[%]' OR path LIKE '$.blocksZh[%]') AND
                json_extract(live, path || '.type') = 'image'
+           )) OR (kind = 'playlist' AND EXISTS (
+             SELECT 1 FROM json_tree(live, '$.doodles') WHERE key = 'url' AND atom = ?3
            ))
          )
        )

@@ -43,6 +43,7 @@
   const text = (en, zh) => chinese() ? zh : en;
   const tr = label => text(...label);
   const usage = window.createSproutUsage?.(usagePanel, chinese);
+  const doodleEditor = window.createPlaylistDoodleEditor?.(chinese);
 
   let account, ready, loaded, busy, dirty, current, message, messageError;
   let items = [];
@@ -350,6 +351,7 @@
     });
     add.disabled = tracks.length >= 100;
     panel.append(add);
+    const doodles = doodleEditor?.render(data, account, changed);
     return [
       columns(field(['Title (English)', '英文标题'], data, 'title', {maxLength: 180}),
         field(['Title (Chinese)', '中文标题'], zh, 'title', {maxLength: 180})),
@@ -357,6 +359,7 @@
         field(['Description (Chinese)', '中文简介'], zh, 'description', {rows: 4, maxLength: 5000})),
       orderField(data),
       imageField(data, 'cover', ['Cover image address', '封面图片地址'], 'coverAlt', ['Cover description', '封面说明']),
+      ...(doodles ? [doodles] : []),
       panel
     ];
   }
@@ -398,6 +401,7 @@
       const hint = kind === 'academic' ? text('Choose a page to edit.', '选择要编辑的页面。')
         : text('Open an item or create a new one.', '打开一条内容，或新建一条。');
       editor.replaceChildren(node('p', hint, 'muted'));
+      if (kind === 'playlist' && doodleEditor) editor.append(doodleEditor.render(null, account, changed));
       return;
     }
     const {data, kind: contentKind} = current;
@@ -621,6 +625,8 @@
     if (current.kind === 'playlist') {
       const description = chinese() ? data.zh?.description || data.description : data.description || data.zh?.description;
       if (description) preview.append(node('p', description));
+      const doodles = doodleEditor?.preview(data.doodles);
+      if (doodles) preview.append(doodles);
       const tracks = node('ol');
       for (const track of data.tracks) {
         const artist = chinese() ? track.zh?.artist || track.artist : track.artist || track.zh?.artist;
@@ -662,6 +668,7 @@
   async function updateAccount() {
     if (!ready) return;
     if (!account.viewer?.owner) {
+      doodleEditor?.reset();
       loaded = false;
       current = null;
       dirty = false;

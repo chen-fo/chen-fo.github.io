@@ -57,6 +57,12 @@ CREATE TABLE IF NOT EXISTS day_lab_image_parts (
   PRIMARY KEY (key, part)
 ) WITHOUT ROWID;
 
+CREATE TABLE IF NOT EXISTS day_lab_doodle_icons (
+  id TEXT PRIMARY KEY,
+  data TEXT NOT NULL UNIQUE CHECK (json_valid(data)),
+  created_at INTEGER NOT NULL
+) WITHOUT ROWID;
+
 CREATE TABLE IF NOT EXISTS sprout_api_usage (
   id TEXT PRIMARY KEY,
   account_type TEXT NOT NULL CHECK (account_type IN ('github', 'guest')),

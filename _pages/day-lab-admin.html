@@ -6,6 +6,7 @@ description: The site owner's publishing workspace.
 sitemap: false
 ---
 <link rel="stylesheet" href="{{ '/assets/css/day-lab-admin.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+<link rel="stylesheet" href="{{ '/assets/css/playlist-doodle-admin.css' | relative_url }}?v={{ site.time | date: '%s' }}">
 <section class="day-lab-admin" id="content-manager" aria-labelledby="day-lab-admin-title"
          data-academic-url="{{ '/assets/data/site-academic.json' | relative_url }}">
   <div class="admin-heading">
@@ -35,4 +36,5 @@ sitemap: false
   <noscript><p>Enable JavaScript to open the publishing workspace. 请启用 JavaScript 打开发布后台。</p></noscript>
 </section>
 <script src="{{ '/assets/js/sprout-usage-admin.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ '/assets/js/playlist-doodle-admin.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ '/assets/js/day-lab-admin.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>

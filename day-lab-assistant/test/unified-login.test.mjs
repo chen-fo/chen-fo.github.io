@@ -720,6 +720,62 @@ test('uploaded photos require the owner to upload or preview and are public only
   assert.equal((await request(url, {siteOrigin: null})).status, 404);
 });
 
+test('the icon library is private and identical saves reuse one item', async t => {
+  const {login, request, env} = fixture(t, {});
+  const {session: {token}} = await login();
+  const path = '/day-lab/admin/icons';
+  const original = {name: 'Science', nameZh: '科学', emoji: '🧑‍🔬'};
+  const save = data => request(path, {token, data});
+  assert.equal((await request(path)).status, 401);
+  assert.equal((await request(path, {token})).status, 403);
+  assert.equal((await save(original)).status, 403);
+  env.OWNER_GITHUB_ID = '42';
+  assert.deepEqual(await (await request(path, {token})).json(), {icons: []});
+  const first = await save(original);
+  assert.equal(first.status, 201);
+  const {icon} = await first.json();
+  assert.deepEqual(icon, {id: icon.id, ...original});
+  assert.deepEqual(await (await save(original)).json(), {icon});
+  assert.deepEqual(await (await request(path, {token})).json(), {icons: [icon]});
+  assert.equal((await save({...original, url: '/assets/img/star.svg'})).status, 400);
+  assert.equal((await save({...original, emoji: '⭐🌙'})).status, 400);
+  assert.equal((await save({name: 'Remote', url: 'https://outside.example/icon.png'})).status, 400);
+  const published = await request('/day-lab/content?section=books-music');
+  assert.equal(published.status, 200);
+  assert.deepEqual(await published.json(), {items: []});
+});
+
+test('playlist doodle drafts preserve the default art and only published image selections expose uploads', async t => {
+  const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
+  const {session: {token}} = await login();
+  const bytes = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  const upload = await request('/day-lab/admin/image', {token, method: 'POST', mime: 'image/gif', body: bytes});
+  assert.equal(upload.status, 201);
+  const {url} = await upload.json();
+  const badge = {name: 'Badge', url};
+  const settings = {'upper-left': badge, 'lower-right': {name: 'Note', emoji: '♫'}};
+  const save = (action, data) => request('/day-lab/admin/content', {
+    token, method: 'PUT', data: {id: 'doodle-playlist', kind: 'playlist', action, data: {title: 'Mix', ...data}}
+  });
+  const playlist = async () => (await (await request('/day-lab/content?section=books-music')).json()).items[0];
+  assert.equal((await request('/day-lab/admin/icons', {token, data: badge})).status, 201);
+  assert.equal((await request(url, {siteOrigin: null})).status, 404);
+  assert.equal((await save('publish')).status, 200);
+  assert.equal(Object.hasOwn((await playlist()).data, 'doodles'), false);
+  assert.equal((await save('draft', {doodles: {center: badge}})).status, 400);
+  assert.equal((await save('draft', {doodles: settings})).status, 200);
+  assert.equal(Object.hasOwn((await playlist()).data, 'doodles'), false);
+  assert.equal((await request(url, {siteOrigin: null})).status, 404);
+  assert.equal((await save('publish', {doodles: settings})).status, 200);
+  assert.deepEqual((await playlist()).data.doodles, settings);
+  const published = await request(url, {siteOrigin: null});
+  assert.equal(published.status, 200);
+  assert.deepEqual(Buffer.from(await published.arrayBuffer()), bytes);
+  assert.equal((await save('publish', {doodles: {}})).status, 200);
+  assert.deepEqual((await playlist()).data.doodles, {});
+  assert.equal((await request(url, {siteOrigin: null})).status, 404);
+});
+
 test('published recipes add a duplicate-name suffix and reject a second adoption', async t => {
   const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
   const {session: {token}} = await login();
