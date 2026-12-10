@@ -1,0 +1,13 @@
+[data-academic-page] .academic-text {
+  white-space: pre-wrap;
+}
+
+[data-academic-page] .academic-figure figcaption {
+  color: var(--global-text-color-light);
+  font-size: 0.9rem;
+  margin-top: 0.4rem;
+}
+
+[data-academic-page] :is(h2, h3, h4, h5, h6) {
+  scroll-margin-top: 5rem;
+}

@@ -120,6 +120,9 @@
     if (block.type === 'heading') return element('h3', '', block.text);
     if (block.type === 'text') return element('p', 'day-lab-post-text', block.text);
     if (block.type === 'image') return figure(block.url, block.alt, block.text);
+    if (block.type === 'video') {
+      return window.siteVideo?.render(block, {language: window.dayLabLocale?.language}) || null;
+    }
     if (block.type === 'link') {
       const href = url(block.url);
       if (!href) return null;

@@ -118,7 +118,7 @@
   let accountError = '';
   let attempt = 0;
   const dayLab = /\/day-lab(?:\/|\.html)?$/.test(location.pathname);
-  const dayLabManager = /\/day-lab\/manage\/?$/.test(location.pathname);
+  const siteManager = /\/(?:day-lab\/)?manage\/?$/.test(location.pathname);
   const zh = () => /^zh\b/i.test(language);
   const t = key => labels[key][zh() ? 1 : 0];
 
@@ -245,6 +245,8 @@
   }
 
   function announceAccount() {
+    const management = document.querySelector('[data-site-management]');
+    if (management) management.hidden = viewer?.owner !== true;
     document.dispatchEvent(new CustomEvent('site-account:change', {detail: {viewer}}));
   }
 
@@ -284,7 +286,7 @@
         .map(value => value.toString(16).padStart(2, '0')).join('');
       const hashed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
       const challenge = btoa(String.fromCharCode(...new Uint8Array(hashed))).replace(/=+$/u, '').replace(/\+/g, '-').replace(/\//g, '_');
-      const fromCommunity = (dayLab || dayLabManager) && /^#[\w+=/-]{1,145}$/.test(returnHash || '');
+      const fromCommunity = (dayLab || siteManager) && /^#[\w+=/-]{1,145}$/.test(returnHash || '');
       set(session, loginKey, JSON.stringify({
         verifier, returnPath: location.pathname + location.search + (fromCommunity ? returnHash : location.hash),
         openAssistant: !fromCommunity
@@ -528,6 +530,7 @@
   panel.hidden = false;
   render();
   if (!preview) {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', announceAccount, {once: true});
     const account = {
       get viewer() { return viewer; },
       get error() { return accountError ? t(accountError) : ''; },
