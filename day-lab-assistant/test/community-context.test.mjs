@@ -202,7 +202,7 @@ test('the chat route sends public evidence as data and keeps each account’s tu
   const env = {
     SITE_ORIGIN: site, OWNER_GITHUB_ID: '1', SESSION_SECRET: 'local-test-session-key-never-used-in-deployment',
     HIGHLAND_MODEL: 'test', HIGHLAND_CHAT_URL: modelURL, HIGHLAND_API_KEY: 'test-only',
-    DB: {prepare: () => ({bind: () => ({first: () => ({requests: 1})})})}
+    DB: {prepare: () => ({bind: () => ({first: () => ({remaining: null})})})}
   };
   const requests = [];
   const feedRequests = [];

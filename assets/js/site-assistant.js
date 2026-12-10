@@ -29,6 +29,8 @@
 
   const sessionKey = 'site-assistant:token:v1';
   const sharedSessionKey = 'site-account:token:v1';
+  const guestUsageKey = 'site-assistant:guest-id:v1';
+  const guestIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
   const loginKey = 'site-assistant:login:v1';
   const loginErrorKey = 'site-account:login-error:v1';
   const callbackPrefix = '#day-lab-assistant-auth=';
@@ -80,6 +82,7 @@
     preview: ['Preview · sample replies', '预览 · 示例回答'],
     owner: ['Site owner', '站主'],
     unauthorized: ['Your GitHub sign-in has expired.', '你的 GitHub 登录已过期。'],
+    usage_limit: ['You’ve used all of your Sprout API requests.', '你的小芽 API 使用次数已用完。'],
     provider_quota: ['The assistant’s API balance or token quota is exhausted. The site owner needs to top it up.', '助手的 API 余额或 Token 额度已用完，需要站主补充额度。'],
     provider_busy: ['The AI service is busy. Try again shortly.', 'AI 服务暂时繁忙，请稍后再试。'],
     unavailable: ['The assistant is temporarily unavailable. Try again shortly.', '助手暂时无法使用，请稍后再试。'],
@@ -103,13 +106,14 @@
   ]);
   const serverErrors = new Set(['provider_quota', 'provider_busy', 'unavailable', 'unauthorized',
     'invalid', 'discussion_login', 'discussion_access', 'discussion_pending', 'not_found',
-    'forbidden', 'conflict', 'too_large', 'unsupported_image']);
+    'forbidden', 'conflict', 'too_large', 'unsupported_image', 'usage_limit']);
   const storedToken = () => get(local, sharedSessionKey) || get(session, sessionKey);
 
   let language = window.dayLabLocale?.language || get(local, 'day-lab-language') ||
     (preview && document.documentElement.lang) || navigator.language;
   let viewer = null;
   let token = '';
+  let memoryGuestId;
   let recent = [];
   let checking = !preview && Boolean(storedToken());
   let sending = false;
@@ -135,6 +139,14 @@
     if (preview) return null;
     const account = viewer?.id ?? viewer?.login.toLowerCase();
     return account == null ? 'site-assistant:guest-chat:v1' : 'site-assistant:chat:v1:' + String(account);
+  }
+
+  function guestId() {
+    const saved = get(local, guestUsageKey);
+    if (guestIdPattern.test(saved)) return saved;
+    memoryGuestId ||= window.crypto?.randomUUID?.();
+    if (memoryGuestId) set(local, guestUsageKey, memoryGuestId);
+    return memoryGuestId;
   }
 
   function persist(messages = recent) {
@@ -430,6 +442,7 @@
     const message = {role: 'user', content: question};
     const messages = recent.slice(-8).map(({role, content}) => ({role, content: content.slice(0, 1700)})).concat(message);
     const reading = readingContext();
+    const bearer = token;
     sending = true;
     error = '';
     input.value = '';
@@ -439,14 +452,23 @@
     try {
       const response = preview ? {answer: demo(question)} : await request('/chat', {
         messages, pagePath: location.pathname, ...reading,
-        preferences: preferences.value.trim(), language: zh() ? 'zh-CN' : 'en'
-      });
+        preferences: preferences.value.trim(), language: zh() ? 'zh-CN' : 'en',
+        guestId: bearer ? undefined : guestId()
+      }, bearer);
       if (attempt !== activeAttempt) return;
       if (typeof response.answer !== 'string' || !response.answer.trim()) throw new Error('unavailable');
       recent = recent.concat({role: 'assistant', content: response.answer}).slice(-retainedMessages);
       persist();
     } catch (failure) {
       if (attempt !== activeAttempt) return;
+      if (failure.message === 'unauthorized' && bearer && token === bearer) {
+        const draft = input.value || question;
+        endSession(bearer);
+        input.value = draft;
+        error = 'unauthorized';
+        render();
+        return;
+      }
       recent.pop();
       if (!input.value) input.value = question;
       error = failure.message !== 'unauthorized' && Object.hasOwn(labels, failure.message) ? failure.message : 'unavailable';

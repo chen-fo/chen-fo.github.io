@@ -198,7 +198,7 @@ test('bare greetings and identity questions introduce Sprout in the visitor’s 
   assert.equal(calls.length, 0);
 });
 
-test('guest and signed-in visitors can each send more than 50 model requests without quota tracking', async t => {
+test('guest and signed-in visitors stay unlimited unless an owner sets an allowance', async t => {
   const {login, chat, env, calls} = fixture(t, {
     settings: {...appSettings, VISITOR_FOUR_HOUR_LIMIT: '50', SITE_VISITOR_DAILY_LIMIT: '1'}
   });
@@ -213,6 +213,83 @@ test('guest and signed-in visitors can each send more than 50 model requests wit
   }
   assert.equal(calls.filter(call => call.url.href === modelUrl).length, 102);
   assert.ok(dbAccess.mock.calls.every(call => !/visitor_usage|visitor_chat_requests/.test(call.arguments[0])));
+  const {results} = await env.DB.prepare('SELECT id, calls, remaining FROM sprout_api_usage ORDER BY id').all();
+  assert.deepEqual(results.map(row => ({...row})), [
+    {id: 'github:42', calls: 51, remaining: null},
+    {id: 'guest:legacy', calls: 51, remaining: null}
+  ]);
+});
+
+test('only the owner can see and update Sprout call counts, with atomic per-visitor allowances', async t => {
+  let failModel = false;
+  const {login, request, env, calls} = fixture(t, {
+    settings: {...appSettings, OWNER_GITHUB_ID: '42'},
+    model: () => failModel ? Response.json({}, {status: 502}) :
+      Response.json({choices: [{message: {content: 'Sample response.'}}]})
+  });
+  const {session: {token}} = await login();
+  const path = '/admin/sprout-usage';
+  const ownerList = async () => (await (await request(path, {token})).json());
+  const change = (id, remaining, bearer = token) => request(path, {
+    token: bearer, method: 'PUT', data: {id, remaining}
+  });
+  const ask = (guestId, bearer, content = 'Explain one research result.') => request('/chat', {
+    token: bearer, data: {language: 'en', pagePath: '/', guestId, messages: [{role: 'user', content}]}
+  });
+  const guest = crypto.randomUUID();
+  const anotherGuest = crypto.randomUUID();
+
+  assert.equal((await request(path)).status, 401);
+  assert.equal((await change('github:42', 5, '')).status, 401);
+  env.OWNER_GITHUB_ID = '1';
+  assert.equal((await request(path, {token})).status, 403);
+  assert.equal((await change('github:42', 5)).status, 403);
+  env.OWNER_GITHUB_ID = '42';
+  assert.deepEqual(await ownerList(), {total: 0, users: [], next: null});
+  assert.equal((await ask(guest, undefined, 'Hi')).status, 200);
+  assert.equal((await ownerList()).total, 0);
+  assert.equal((await ask('invented id')).status, 400);
+  assert.equal((await ask(guest)).status, 200);
+  assert.equal((await ask(anotherGuest, token)).status, 200);
+  failModel = true;
+  assert.equal((await ask(anotherGuest)).status, 503);
+  failModel = false;
+
+  let dashboard = await ownerList();
+  assert.equal(dashboard.total, 3);
+  assert.equal(dashboard.users.length, 3);
+  const account = dashboard.users.find(user => user.accountType === 'github');
+  const guestRows = dashboard.users.filter(user => user.accountType === 'guest');
+  assert.deepEqual(account, {accountType: 'github', id: 'github:42', label: 'recipe-visitor', calls: 1, remaining: null});
+  assert.ok(guestRows.every(user => /^guest:[\w-]{43}$/.test(user.id) && user.label.length === 8));
+  assert.ok(!JSON.stringify(dashboard).includes(guest));
+  assert.ok(!JSON.stringify(dashboard).includes(anotherGuest));
+  assert.ok(!JSON.stringify(dashboard).includes('Explain one research result.'));
+  const hashedGuest = (await env.DB.prepare('SELECT id FROM sprout_api_usage WHERE id LIKE ? ORDER BY id')
+    .bind('guest:%').all()).results;
+  assert.equal(hashedGuest.length, 2);
+
+  // Both visitors receive a finite allowance. Parallel requests using one ID share one allowance.
+  for (const {id} of guestRows) assert.equal((await change(id, 1)).status, 200);
+  assert.equal((await change(account.id, -1)).status, 400);
+  assert.equal((await change('github:999', 1)).status, 404);
+  const responses = await Promise.all([ask(guest), ask(guest.toUpperCase()), ask(guest)]);
+  assert.deepEqual(responses.map(response => response.status).sort(), [200, 429, 429]);
+  const denied = responses.find(response => response.status === 429);
+  assert.deepEqual(await denied.json(), {error: 'usage_limit', remaining: 0, limit: null});
+  assert.equal((await responses.find(response => response.status === 200).json()).remaining, 0);
+  assert.equal((await ask(anotherGuest)).status, 200);
+  dashboard = await ownerList();
+  assert.equal(dashboard.total, 5);
+  assert.ok(dashboard.users.filter(user => user.accountType === 'guest').every(user => user.calls === 2 && user.remaining === 0));
+
+  assert.equal((await change(account.id, 0)).status, 200);
+  assert.equal((await ask(guest, token)).status, 429);
+  assert.equal((await ask(guest, token, 'Hi')).status, 200);
+  assert.equal((await change(account.id, null)).status, 200);
+  assert.equal((await ask(guest, token)).status, 200);
+  assert.equal((await ownerList()).total, 6);
+  assert.equal(calls.filter(call => call.url.href === modelUrl).length, 6);
 });
 
 test('guest chat reports provider quota, busy and service errors', async t => {
@@ -265,14 +342,15 @@ test('preview lets testers opt into shared sign-in while normal visitors use the
   assert.equal(session.viewer.community, true);
 });
 
-test('an expired shared session can still chat but cannot access account or comment endpoints', async t => {
+test('an expired shared session must be removed to use the guest model allowance', async t => {
   const {login, request, chat} = fixture(t, {settings: appSettings});
   const {session: {token}} = await login();
   const later = Date.now() + 9 * 60 * 60 * 1000;
   t.mock.method(Date, 'now', () => later);
   assert.equal((await request('/session', {token})).status, 401);
   assert.equal((await request('/day-lab/comment', {token, data: {body: 'Expired session.'}})).status, 401);
-  assert.equal((await chat(token)).status, 200);
+  assert.equal((await chat(token)).status, 401);
+  assert.equal((await chat()).status, 200);
 });
 
 function existingThreads(t, {wrongParentRepository = false, directAuthor = 'direct-author'} = {}) {
@@ -389,7 +467,8 @@ test('one GitHub App sign-in lets a regular visitor chat, comment, reply, and li
   const logout = await request('/auth/logout', {token, method: 'POST'});
   assert.ok(logout.ok);
   assert.equal((await request('/day-lab/comment', {token, data: {body: 'After logout'}})).status, 401);
-  assert.equal((await chat(token)).status, 200);
+  assert.equal((await chat(token)).status, 401);
+  assert.equal((await chat()).status, 200);
   assert.equal(mutations.length, 4);
 });
 

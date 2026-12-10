@@ -17,7 +17,9 @@ const library = {documents:[{path:'/research/', title:'Research', sections:[
 function visitor(t, published = []) {
   const env = {SITE_ORIGIN: origin, OWNER_GITHUB_ID:'1', SESSION_SECRET:'a'.repeat(32),
     HIGHLAND_CHAT_URL:'https://upstream.example/chat', HIGHLAND_MODEL:'gpt-test', HIGHLAND_API_KEY:'fixture',
-    DB: {prepare: () => ({all: async () => ({results: published})})}};
+    DB: {prepare: sql => sql.includes('sprout_api_usage')
+      ? {bind: () => ({first: async () => ({remaining: null})})}
+      : {all: async () => ({results: published})}}};
   const modelCalls = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (String(url) === origin + '/assets/data/site-assistant.json') {

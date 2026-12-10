@@ -56,3 +56,11 @@ CREATE TABLE IF NOT EXISTS day_lab_image_parts (
   body BLOB NOT NULL,
   PRIMARY KEY (key, part)
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS sprout_api_usage (
+  id TEXT PRIMARY KEY,
+  account_type TEXT NOT NULL CHECK (account_type IN ('github', 'guest')),
+  label TEXT NOT NULL,
+  calls INTEGER NOT NULL CHECK (calls >= 0),
+  remaining INTEGER CHECK (remaining >= 0)
+) WITHOUT ROWID;

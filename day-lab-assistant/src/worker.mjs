@@ -4,6 +4,7 @@ import {DiscussionError, discussionReaction, postDiscussionComment} from './disc
 import {
   ContentError, readContentImage, readOwnerContent, readPublishedContent, uploadContentImage, writeOwnerContent
 } from './content.mjs';
+import {readSproutUsage, reserveSproutCall, setSproutAllowance, validSproutAllowance} from './sprout-usage.mjs';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {fatal: true});
@@ -15,6 +16,7 @@ const shanghaiDate = new Intl.DateTimeFormat('en-CA', {
 const proofPattern = /^[A-Za-z0-9_-]{43}$/;
 const idPattern = /^[1-9][0-9]{0,19}$/;
 const loginPattern = /^[A-Za-z0-9-]{1,39}$/;
+const guestUsageId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const siteRepositoryId = '1349229526';
 const maxSessionAge = 8 * 3600;
 const unlimitedChat = {remaining: null, limit: null};
@@ -395,7 +397,7 @@ function citeComments(answer, entries, language) {
   }).trim();
 }
 
-async function complete(env, endpoint, {site, community}, language, turns) {
+async function complete(env, endpoint, {site, community}, language, turns, reserveCall) {
   const instruction = [
     'You are Sprout (小芽 in Chinese), the small fictional robot that helps people find their way around Fanke Chen’s personal site. ' +
       'Refer to Fanke in the third person. When someone only greets you or asks who you are, say your name in a warm, short line. ' +
@@ -439,31 +441,44 @@ async function complete(env, endpoint, {site, community}, language, turns) {
   const completion = model === 'gpt-6.2-sol'
     ? {max_completion_tokens: 1024, reasoning_effort: 'low'}
     : {max_tokens: 500};
+  const body = JSON.stringify({model, messages, ...completion, stream: false});
+  const reservation = await reserveCall();
+  if (!reservation) return {error: 'usage_limit', remaining: 0};
+  const {remaining} = reservation;
   try {
     const response = await fetch(endpoint, {
       method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(25000),
       headers: {'Authorization': 'Bearer ' + env.HIGHLAND_API_KEY, 'Content-Type': 'application/json'},
-      body: JSON.stringify({
-        model,
-        messages,
-        ...completion, stream: false
-      })
+      body
     });
     const payload = await response.json().catch(() => null);
-    if (!response.ok || payload?.error) return providerError(response.status, payload);
+    if (!response.ok || payload?.error) return {...providerError(response.status, payload), remaining};
     const answer = payload?.choices?.[0]?.message?.content;
     if (typeof answer === 'string' && answer.trim()) {
       const text = answer.trim().slice(0, 4800);
-      return {answer: community ? citeComments(text, community.entries, language) : text};
+      return {answer: community ? citeComments(text, community.entries, language) : text, remaining};
     }
   } catch {
-    return {error: 'unavailable'};
+    return {error: 'unavailable', remaining};
   }
-  return {error: 'unavailable'};
+  return {error: 'unavailable', remaining};
 }
 
-async function chat(request, env, origin) {
-  const {turns, introduction, responseStyle, ...location} = readChat(await bodyJson(request, 65536));
+async function sproutPrincipal(request, env, settings, guestId) {
+  if (request.headers.has('authorization')) {
+    const {identity} = await authenticated(request, env, settings);
+    return {id: 'github:' + identity.id, accountType: 'github', label: identity.login};
+  }
+  if (guestId === undefined) return {id: 'guest:legacy', accountType: 'guest', label: 'legacy'};
+  if (typeof guestId !== 'string' || !guestUsageId.test(guestId)) throw invalid();
+  const hash = await sign(env, 'sprout-usage-guest-v1.' + guestId.toLowerCase());
+  return {id: 'guest:' + hash, accountType: 'guest', label: hash.slice(0, 8)};
+}
+
+async function chat(request, env, settings) {
+  const {origin} = settings;
+  const body = await bodyJson(request, 65536);
+  const {turns, introduction, responseStyle, ...location} = readChat(body);
   if (introduction) return json(origin, {answer: introduction, ...unlimitedChat});
   const context = await loadSiteContext(env, location);
   if (context.reading?.answer && !context.community && !responseStyle) {
@@ -477,7 +492,12 @@ async function chat(request, env, origin) {
     }
   : env;
 
-  const result = await complete(provider, providerSettings(provider), context, location.language, turns);
+  const endpoint = providerSettings(provider);
+  const principal = await sproutPrincipal(request, env, settings, body.guestId);
+  const {remaining, ...result} = await complete(provider, endpoint, context, location.language, turns,
+    () => reserveSproutCall(env.DB, principal));
+  const allowance = {remaining, limit: null};
+  if (result.error === 'usage_limit') return json(origin, {...result, ...allowance}, 429);
   if (result.error === 'provider_quota') {
     // Visitors can still read matching public passages while the model is out of credit.
     const sources = context.community
@@ -491,10 +511,29 @@ async function chat(request, env, origin) {
         const quote = s.text.trim();
         return '[' + label + '](' + s.url + ')\n' + (quote.length > 340 ? quote.slice(0, 339) + '…' : quote);
       });
-      return json(origin, {answer: [notice, ...excerpts].join('\n\n'), ...unlimitedChat});
+      return json(origin, {answer: [notice, ...excerpts].join('\n\n'), ...allowance});
     }
   }
-  return json(origin, {...result, ...unlimitedChat}, result.error ? 503 : 200);
+  return json(origin, {...result, ...allowance}, result.error ? 503 : 200);
+}
+
+async function manageSproutUsage(request, url, env, settings) {
+  const {identity} = await authenticated(request, env, settings);
+  if (identity.id !== settings.owner) throw new RequestError('forbidden', 403);
+  if (request.method === 'GET') {
+    const value = url.searchParams.get('offset') ?? '0';
+    const offset = Number(value);
+    if (!/^(0|[1-9]\d*)$/.test(value) || !Number.isSafeInteger(offset)) throw invalid();
+    return json(settings.origin, await readSproutUsage(env.DB, offset));
+  }
+  if (request.method === 'PUT') {
+    const change = await bodyJson(request, 2048);
+    if (!validSproutAllowance(change)) throw invalid();
+    const user = await setSproutAllowance(env.DB, change.id, change.remaining);
+    if (!user) throw new RequestError('not_found', 404);
+    return json(settings.origin, {user});
+  }
+  throw new RequestError('not_found', 404);
 }
 
 async function dayLabOperation(request, url, env, settings) {
@@ -555,8 +594,9 @@ async function handle(request, env) {
       return json(settings.origin, {viewer, ...unlimitedChat});
     }
     if (request.method === 'POST' && url.pathname === '/chat') {
-      return await chat(request, env, settings.origin);
+      return await chat(request, env, settings);
     }
+    if (url.pathname === '/admin/sprout-usage') return await manageSproutUsage(request, url, env, settings);
     if (url.pathname.startsWith('/day-lab/admin/')) {
       return await manageDayLab(request, url.pathname, env, settings);
     }
