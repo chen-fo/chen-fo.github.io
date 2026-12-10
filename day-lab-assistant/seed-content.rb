@@ -3,8 +3,8 @@ require 'yaml'
 
 root = File.expand_path('..', __dir__)
 sections = {
+  'places' => ['Daily', '日常'],
   'recipes' => ['Recipes & DIY', '配方与手作'],
-  'places' => ['Places', '足迹'],
   'writing' => ['Writing', '我的创作'],
   'books-music' => ['Books & Music', '书与音乐']
 }

@@ -8,10 +8,22 @@
     <title>{{ page.title | escape }}{% unless page.permalink == '/manage/' %} | Day Lab{% endunless %} | {{ site.first_name }} {{ site.last_name }}</title>
     {% if page.permalink == '/manage/' %}<meta name="robots" content="noindex">{% endif %}
     <link rel="canonical" href="{{ page.url | absolute_url }}">
+    {% if page.day_lab_section == 'places' %}
+      <script>
+        (() => {
+          const current = new URL(location.href);
+          const recipeHash = /^#(?:recipe-|day-lab-comment-|catalog-|community-|(?:day-lab-community|day-lab-compose|detail|tiles|search|filters|lab-catalog)$)/;
+          if (current.searchParams.has('recipe') || recipeHash.test(current.hash)) {
+            current.pathname = {{ '/day-lab/recipes/' | relative_url | jsonify }};
+            location.replace(current.href);
+          }
+        })();
+      </script>
+    {% endif %}
     <link rel="stylesheet" href="{{ '/assets/css/day-lab.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     <link rel="stylesheet" href="{{ '/assets/css/day-lab-content.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     <link rel="stylesheet" href="{{ '/assets/css/site-video.css' | relative_url }}?v={{ site.time | date: '%s' }}">
-    {% if page.permalink == '/day-lab/' %}
+    {% if page.permalink == '/day-lab/recipes/' %}
       <link rel="stylesheet" href="{{ '/assets/css/day-lab-community.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     {% endif %}
     <script src="{{ '/assets/js/day-lab-locale.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
@@ -43,7 +55,8 @@
            data-custom-section="{{ '/day-lab/section/' | relative_url }}">
         {% assign sections = site.pages | where_exp: 'p', 'p.day_lab_order' | sort: 'day_lab_order' %}
         {% for section in sections %}
-          {% assign section_id = section.url | remove_first: '/day-lab/' | remove: '/' | default: 'recipes' %}
+          {% assign section_slug = section.url | remove_first: '/day-lab/' | remove: '/' %}
+          {% assign section_id = section.day_lab_section | default: section_slug %}
           <a href="{{ section.url | relative_url }}" data-section-id="{{ section_id | escape }}" data-section-title="{{ section.title | escape }}"{% if section.url == page.url %} aria-current="page"{% endif %} data-i18n>{{ section.title | escape }}</a>
         {% endfor %}
       </nav>

@@ -5,9 +5,10 @@
   {%- when 'research', 'publications', 'projects' -%}{%- assign scene = 'study' -%}
   {%- when 'blog', 'news' -%}{%- assign scene = 'reading' -%}
   {%- when 'day-lab' -%}
-    {%- case sections[2] -%}
+    {%- assign lab_section = sections[2] | default: 'daily' -%}
+    {%- case lab_section -%}
       {%- when 'books-music' -%}{%- assign scene = 'music' -%}
-      {%- when 'places' -%}{%- assign scene = 'travel' -%}
+      {%- when 'places', 'daily' -%}{%- assign scene = 'travel' -%}
       {%- when 'writing' -%}{%- assign scene = 'reading' -%}
       {%- else -%}{%- assign scene = 'kitchen' -%}
     {%- endcase -%}

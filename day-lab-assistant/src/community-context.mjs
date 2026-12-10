@@ -1,5 +1,7 @@
+import {dayLabRecipesPath} from './site-library.mjs';
+
 const feedUrl = 'https://raw.githubusercontent.com/chen-fo/chen-fo.github.io/day-lab-community/assets/data/day-lab-community.json';
-const dayLab = 'https://chen-fo.github.io/day-lab/';
+const dayLab = 'https://chen-fo.github.io' + dayLabRecipesPath;
 const sourcePattern = /^https:\/\/github\.com\/chen-fo\/chen-fo\.github\.io\/(?:discussions\/[1-9]\d*(?:#discussioncomment-[1-9]\d*)?|issues\/[1-9]\d*(?:#issuecomment-[1-9]\d*)?)$/;
 const maxFeedBytes = 2 * 1024 * 1024;
 const cacheLifetime = 120000;
@@ -82,7 +84,7 @@ async function readFeed() {
     if (!body && !recipe) continue;
     const source = typeof row.url === 'string' && sourcePattern.test(row.url) ? row.url : dayLab + '#day-lab-comment-' + encodeURIComponent(row.id);
     const date = typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) ? new Date(row.createdAt).toISOString() : undefined;
-    const linkedProjects = typeof row.body === 'string' ? [...row.body.matchAll(/https:\/\/chen-fo\.github\.io\/day-lab\/\?recipe=([\w-]{1,100})(?=[)\s&#]|$)/gu)].map(match => match[1]) : [];
+    const linkedProjects = typeof row.body === 'string' ? [...row.body.matchAll(/https:\/\/chen-fo\.github\.io\/day-lab\/(?:recipes\/)?\?recipe=([\w-]{1,100})(?=[)\s&#]|$)/gu)].map(match => match[1]) : [];
     if (typeof row.projectId === 'string') linkedProjects.push(row.projectId);
     comments.set(row.id, {author: excerpt(row.author, 64), date, source, body, recipe, parentId: row.parentId, linkedProjects});
   }

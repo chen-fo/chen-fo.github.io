@@ -1,3 +1,5 @@
+import {dayLabRecipesPath} from './site-library.mjs';
+
 const owner = 'chen-fo';
 const name = 'chen-fo.github.io';
 const repository = owner + '/' + name;
@@ -207,7 +209,7 @@ async function findDiscussion(token, title, {user = true} = {}) {
 async function discussionBody(title) {
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-1', encoder.encode(title)));
   const marker = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-  return '[Day Lab](' + publicSite + '/day-lab/)\n\n<!-- sha1: ' + marker + ' -->';
+  return '[Day Lab](' + publicSite + dayLabRecipesPath + ')\n\n<!-- sha1: ' + marker + ' -->';
 }
 
 async function ensureDiscussion(env, userToken, title) {

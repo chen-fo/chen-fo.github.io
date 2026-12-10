@@ -1,4 +1,16 @@
 // Only the published site supplies passages, titles and destinations.
+export const dayLabHomePath = '/day-lab/';
+export const dayLabRecipesPath = '/day-lab/recipes/';
+
+export function canonicalDayLabPage(pagePath, recipeId) {
+  if (pagePath === '/day-lab/recipes') return dayLabRecipesPath;
+  if (pagePath === '/day-lab/places/' || pagePath === '/day-lab/places') return dayLabHomePath;
+  if (pagePath === dayLabHomePath || pagePath === '/day-lab') {
+    return recipeId ? dayLabRecipesPath : dayLabHomePath;
+  }
+  return pagePath;
+}
+
 function localURL(origin, path, anchor) {
   if (typeof path !== 'string' || !path.startsWith('/')) return null;
   const url = new URL(path, origin);
@@ -13,7 +25,7 @@ const topicNames = [
   [/实习|internships?/i, 'internships intern'], [/教育|博士|导师|同济/, 'phd tongji advisor'],
   [/机器人|机械臂|真机|robot/i, 'robot manipulation'], [/测试|实验视频|trials?/i, 'trials tests'],
   [/强化学习|多智能体/, 'reinforcement learning multi-agent'], [/博客|博文|blog/i, 'blog'],
-  [/歌单|歌手|曲目|音乐/, 'playlist music'], [/足迹|餐馆|餐厅|旅行|旅游|打卡/, 'places travel restaurant'],
+  [/歌单|歌手|曲目|音乐/, 'playlist music'], [/日常|足迹|餐馆|餐厅|旅行|旅游|打卡/, 'daily places travel restaurant'],
   [/小说|创作|故事/, 'writing stories'], [/配方|手作/, 'recipes'], [/联系方式|邮箱/, 'contact'],
 ];
 function tokens(query) {
@@ -144,7 +156,7 @@ function playlistAnswer(question, list, selected, origin, zh) {
 
 function recipeAnswer(question, recipe, origin, zh) {
   const item = zh ? {...recipe, ...recipe.zh} : recipe;
-  const citation = link(item.name, localURL(origin, '/day-lab/?recipe=' + encodeURIComponent(recipe.id)));
+  const citation = link(item.name, recipeURL(origin, recipe.id));
   if (viewing.test(question) || /^(?:这是哪个配方|(?:这|当前)(?:个|份)?配方叫什么|which recipe (?:is this|am i looking at))[\s?？。!.！]*$/iu.test(question)) {
     return zh ? '摊开的是' + citation + '这份配方。' : 'We’ve got the recipe for ' + citation + ' open.';
   }
@@ -173,7 +185,7 @@ export function readingContext({library, recipes, origin, pagePath, playlistId, 
   const doc = library?.documents.find(d => localURL(origin, d.path) === pageURL);
   const list = library?.playlists.find(p => p.path === pagePath && p.id === playlistId);
   const selected = list?.tracks.find(t => t.id === trackId);
-  const recipe = pagePath === '/day-lab/' && recipes.find(r => r.id === recipeId);
+  const recipe = pagePath === dayLabRecipesPath && recipes.find(r => r.id === recipeId);
   const zh = entryLanguage(question, language) === 'zh-CN';
   const blocks = [];
   let answer = '';
@@ -181,6 +193,10 @@ export function readingContext({library, recipes, origin, pagePath, playlistId, 
     const url = localURL(origin, doc.path);
     blocks.push('Open page: ' + doc.title + ' ' + url);
     if (viewing.test(question)) answer = zh ? '这会儿翻到的是 ' + link(doc.title, url) + '。' : 'We’re on ' + link(doc.title, url) + '.';
+  }
+  if (pagePath === dayLabHomePath && viewing.test(question)) {
+    const daily = link(zh ? '日常' : 'Daily', pageURL);
+    answer = zh ? '现在打开的是生活实验室的' + daily + '。' : 'We’re on the Day Lab’s ' + daily + ' page.';
   }
   if (list) {
     const localized = zh ? {...list, ...list.zh} : list;
@@ -195,9 +211,9 @@ export function readingContext({library, recipes, origin, pagePath, playlistId, 
     if (list) answer = zh ? '戴着耳机，陪你翻' + link(list.zh?.title || list.title, trackURL(origin, list)) + '的曲目表。'
       : 'Headphones on. I’m looking through ' + link(list.title, trackURL(origin, list)) + ' with you.';
     else if (recipe) answer = (zh ? '我端着杯子，正看' : 'Cup in hand, I’m reading ') +
-      link((zh && recipe.zh?.name) || recipe.name, localURL(origin, '/day-lab/?recipe=' + encodeURIComponent(recipe.id))) + (zh ? '的用料。' : '.');
+      link((zh && recipe.zh?.name) || recipe.name, recipeURL(origin, recipe.id)) + (zh ? '的用料。' : '.');
     else if (pagePath === '/research/') answer = zh ? '我正摊着实验记录本，陪你看这一页的机器人研究。' : 'I’ve got my notebook out for the robotics research on this page.';
-    else if (pagePath === '/day-lab/places/') answer = zh ? '我把相机带来了。这一页是凡可记足迹的地方。' : 'I brought my camera. This is where Fanke keeps his travel notes.';
+    else if (pagePath === dayLabHomePath) answer = zh ? '我把相机带来了。这一页是凡可记日常的地方。' : 'I brought my camera. This is where Fanke keeps his daily notes.';
     else if (pagePath?.startsWith('/blog/') || pagePath === '/day-lab/writing/') answer = zh ? '我在页边翻书。你读到哪里，我就陪到哪里。' : 'I’ve got my book open here in the margin.';
     else answer = zh ? '我从页边探个头，看看你翻到了哪儿。' : 'Just peeking out from the edge of the page.';
   }
@@ -209,6 +225,10 @@ function trackDestinations(track, zh) {
   return [track.url && 'Listen: ' + track.url, artist && 'Artist biography: ' + artist].filter(Boolean).join('\n');
 }
 
+function recipeURL(origin, id) {
+  return localURL(origin, dayLabRecipesPath + '?recipe=' + encodeURIComponent(id));
+}
+
 export function libraryRows(library, recipes, origin, language) {
   const rows = [];
   for (const recipe of recipes) {
@@ -216,7 +236,7 @@ export function libraryRows(library, recipes, origin, language) {
     if (language === 'zh-CN') versions.reverse();
     rows.push({
       title: versions.map(r => r.name).join(' / '),
-      url: localURL(origin, '/day-lab/?recipe=' + encodeURIComponent(recipe.id)),
+      url: recipeURL(origin, recipe.id),
       text: versions.map(r => [r.name, (r.ingredients || []).map(row => row.join(' ')).join(' · '), r.steps, r.tip]
         .filter(Boolean).join('\n')).join('\n')
     });

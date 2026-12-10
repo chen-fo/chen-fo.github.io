@@ -101,6 +101,18 @@ test('English requests find relevant feedback among newer unrelated comments', a
   }
 });
 
+test('old and new Day Lab recipe links both associate comments with the same recipe', async t => {
+  const read = await reader(t.name);
+  const oldPath = comment(810, 'I changed the ice. [Recipe](' + site + '/day-lab/?recipe=' + latte.id + ')');
+  const newPath = comment(811, 'I used less foam. [Recipe](' + site + '/day-lab/recipes/?recipe=' + latte.id + ')', {url: null});
+  t.mock.method(globalThis, 'fetch', async () => Response.json(projection([oldPath, newPath])));
+  const result = await read({questions: ['拿铁的评论有哪些？'], recipes: [latte]});
+  assert.equal(result.status, 'available');
+  assert.deepEqual(result.entries.map(item => item.source).sort(), [
+    site + '/day-lab/recipes/#day-lab-comment-' + newPath.id, oldPath.url
+  ].sort());
+});
+
 test('unrelated questions skip retrieval and do not inherit public comments from an earlier topic', async t => {
   const read = await reader(t.name);
   const fetch = t.mock.method(globalThis, 'fetch', () => { throw Error('Unexpected public feed request'); });

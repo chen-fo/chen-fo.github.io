@@ -51,15 +51,30 @@ test('playlist ordinals, current song and language are resolved from the publish
 
 test('current recipe and its amounts are available without model credit', async t => {
   const {ask, modelCalls} = visitor(t);
-  const open = {pagePath:'/day-lab/',recipeId:recipe.id};
-  for (const text of ['这份配方要用哪些材料？', '加多少可可粉？']) {
-    const result = await ask(text, open);
-    assert.equal(result.status, 200);
-    assert.match(result.answer, /\?recipe=cocoa/);
-    assert.match(result.answer, /可可粉 3克/u);
+  for (const pagePath of ['/day-lab/recipes/', '/day-lab/']) {
+    const open = {pagePath, recipeId:recipe.id};
+    for (const text of ['这份配方要用哪些材料？', '加多少可可粉？']) {
+      const result = await ask(text, open);
+      assert.equal(result.status, 200);
+      assert.match(result.answer, /\/day-lab\/recipes\/\?recipe=cocoa/);
+      assert.match(result.answer, /可可粉 3克/u);
+    }
+    assert.match((await ask('What goes into this recipe?', open)).answer, /Cocoa 3 g/);
   }
-  assert.match((await ask('What goes into this recipe?',open)).answer, /Cocoa 3 g/);
   assert.equal(modelCalls.length, 0);
+});
+
+test('the daily homepage and its old path both cite the current Day Lab homepage', async t => {
+  const {ask, modelCalls} = visitor(t, [{kind:'post', id:'cedar-trail', live:JSON.stringify({
+    section:'places', title:'Cedar Trail', blocks:[{type:'text',text:'We found basalt along the Cedar Trail.'}]
+  })}]);
+  for (const pagePath of ['/day-lab/', '/day-lab/places/']) {
+    const currentPage = await ask('我在看什么？', {pagePath});
+    assert.match(currentPage.answer, /\[日常\]\(https:\/\/reading.example\/day-lab\/\)/);
+  }
+  assert.equal(modelCalls.length, 0);
+  const result = await ask('Where is the basalt mentioned?', {pagePath:'/day-lab/'});
+  assert.match(result.answer, /\/day-lab\/#post-cedar-trail/);
 });
 
 test('cross-site search cites a separate public page during an outage, and ignores song IDs from the wrong page', async t => {

@@ -1,4 +1,4 @@
-import {libraryRows, readingContext, searchLibrary} from './site-library.mjs';
+import {canonicalDayLabPage, dayLabHomePath, dayLabRecipesPath, libraryRows, readingContext, searchLibrary} from './site-library.mjs';
 import {loadCommunityContext} from './community-context.mjs';
 import {readPublishedContent} from './content.mjs';
 
@@ -9,7 +9,7 @@ const academicPaths = new Map([
   ['academic-publications', '/publications/']
 ]);
 const dayLabPaths = new Map([
-  ['recipes', '/day-lab/'], ['places', '/day-lab/places/'],
+  ['recipes', dayLabRecipesPath], ['places', dayLabHomePath],
   ['writing', '/day-lab/writing/'], ['books-music', '/day-lab/books-music/']
 ]);
 let cachedSource;
@@ -39,7 +39,7 @@ async function publicContent(origin) {
 function recipeText(recipe, origin, chinese) {
   const details = chinese ? {...recipe, ...recipe.zh} : recipe;
   const alternate = chinese ? recipe.name : recipe.zh?.name;
-  const url = new URL('/day-lab/', origin);
+  const url = new URL(dayLabRecipesPath, origin);
   url.searchParams.set('recipe', recipe.id);
   const ingredients = details.ingredients.map(([name, amount]) => [name, amount].filter(Boolean).join(' ')).join(' · ');
   return [
@@ -64,10 +64,12 @@ function academicLibraryDocument(path, data) {
 
 export async function loadSiteContext(env, {pagePath, recipeId, playlistId, trackId, language, questions = []} = {}) {
   const {origin} = new URL(env.SITE_ORIGIN);
+  pagePath = canonicalDayLabPage(pagePath, recipeId);
   const nav = [
     'About, research, publications, and internships: ' + origin + '/',
     'Blog: ' + origin + '/blog/',
-    'Day Lab recipe notebook: ' + origin + '/day-lab/',
+    'Day Lab daily notes: ' + origin + dayLabHomePath,
+    'Day Lab recipe notebook: ' + origin + dayLabRecipesPath,
   ];
   const [source, published] = await Promise.all([
     publicContent(origin).catch(() => null),
@@ -100,7 +102,7 @@ export async function loadSiteContext(env, {pagePath, recipeId, playlistId, trac
   const page = sitePosts.find(post => post.path === pagePath);
   const posts = sitePosts.filter(post => typeof post.path === 'string' && /^\/blog\//.test(post.path));
   const blog = posts.map(post => post.title + ' — ' + origin + post.path).join('\n').slice(0, 1400);
-  const selected = pagePath === '/day-lab/' && recipes.find(recipe => recipe.id === recipeId);
+  const selected = pagePath === dayLabRecipesPath && recipes.find(recipe => recipe.id === recipeId);
   const reading = readingContext({library, recipes, origin, pagePath, recipeId, playlistId, trackId, language, question});
   const rows = libraryRows(library, recipes, origin, reading.zh ? 'zh-CN' : 'en');
   for (const {id, kind, data} of items || []) {

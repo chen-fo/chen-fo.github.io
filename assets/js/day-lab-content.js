@@ -185,6 +185,17 @@
     const id = location.hash.slice(1);
     if (!id.startsWith('post-')) return;
     const post = document.getElementById(id);
+    if (!post && posts?.dataset.dayLabPosts === 'places' && published?.items.some(item =>
+      item.kind === 'post' && item.data.section === 'recipes' && id === 'post-' + item.id)) {
+      const recipePage = defaults.get('recipes')?.href;
+      if (recipePage) {
+        const target = new URL(recipePage);
+        target.search = location.search;
+        target.hash = location.hash;
+        location.replace(target.href);
+      }
+      return;
+    }
     if (!post?.matches('details.day-lab-post')) return;
     post.open = true;
     post.scrollIntoView({block: 'start'});
@@ -203,12 +214,12 @@
       document.title = customTitle.textContent + ' | ' + document.title.split(' | ').slice(1).join(' | ');
     }
     if (!posts) return;
-    const open = new Set([...posts.querySelectorAll('details[open]')].map(post => post.id));
+    const open = new Map([...posts.querySelectorAll('.day-lab-post')].map(post => [post.id, post.open]));
     const section = posts.dataset.dayLabPosts || currentSection;
     const entries = published.items
       .filter(item => item.kind === 'post' && item.data.section === section)
       .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
-    posts.replaceChildren(...entries.map(entry => renderPost(entry, open.has('post-' + entry.id))));
+    posts.replaceChildren(...entries.map(entry => renderPost(entry, open.get('post-' + entry.id) ?? (section === 'places'))));
     syncEmpty();
   }
 

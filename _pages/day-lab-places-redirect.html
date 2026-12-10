@@ -1,0 +1,26 @@
+---
+layout: null
+permalink: /day-lab/places/
+sitemap: false
+assistant_index: false
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <link rel="canonical" href="{{ '/day-lab/' | absolute_url }}">
+    <title>Daily · Day Lab</title>
+    <script>
+      (() => {
+        const target = new URL({{ '/day-lab/' | relative_url | jsonify }}, location.origin);
+        target.search = location.search;
+        target.hash = location.hash;
+        location.replace(target.href);
+      })();
+    </script>
+  </head>
+  <body>
+    <a href="{{ '/day-lab/' | relative_url }}">Open Daily · 打开日常</a>
+  </body>
+</html>
