@@ -6,7 +6,8 @@
     academic: ['Academic pages', '学术页面'],
     post: ['Day Lab posts', 'Day Lab 帖子'],
     playlist: ['Playlists', '歌单'],
-    section: ['Sections', '分栏']
+    section: ['Sections', '分栏'],
+    sprout: ['Sprout usage', '小芽用量']
   };
   const academicPages = new Map([
     ['academic-about', {label: ['About', '关于'], path: '/'}],
@@ -35,15 +36,19 @@
   const preview = byId('preview-content');
   const signIn = byId('sign-in');
   const workspace = byId('workspace');
+  const content = byId('content');
+  const usagePanel = byId('sprout-usage');
   const workerUrl = document.getElementById('site-assistant')?.dataset.api;
   const chinese = () => window.dayLabLocale?.language === 'zh-CN';
   const text = (en, zh) => chinese() ? zh : en;
   const tr = label => text(...label);
+  const usage = window.createSproutUsage?.(usagePanel, chinese);
 
   let account, ready, loaded, busy, dirty, current, message, messageError;
   let items = [];
   let academicDefaults = new Map();
-  let kind = new URLSearchParams(location.search).get('area') === 'day-lab' ? 'post' : 'academic';
+  const area = new URLSearchParams(location.search).get('area');
+  let kind = area === 'sprout' ? 'sprout' : area === 'day-lab' ? 'post' : 'academic';
   let previewVersion = 0;
   const previewUrls = new Set();
 
@@ -110,6 +115,7 @@
     current = item ? structuredClone(item) : null;
     setStatus(null);
     render();
+    if (kind !== 'sprout' && !loaded) updateAccount();
     return true;
   }
 
@@ -427,11 +433,19 @@
     byId('close-preview').textContent = text('Close', '关闭');
     signIn.textContent = text('Sign in with GitHub', '用 GitHub 登录');
     const own = Boolean(ready && account?.viewer?.owner);
-    const shown = own && loaded;
-    byId('owner').textContent = shown ? '@' + account.viewer.login : '';
-    workspace.hidden = !shown;
+    const showUsage = own && kind === 'sprout';
+    const showContent = own && loaded && !showUsage;
+    byId('owner').textContent = own ? '@' + account.viewer.login : '';
+    workspace.hidden = !own;
+    usagePanel.hidden = !showUsage;
+    content.hidden = !showContent;
+    byId('recipes').hidden = showUsage;
     signIn.hidden = !(ready && account && !account.viewer);
-    if (shown) {
+    if (showUsage) {
+      if (usage) usage.show(account);
+      else usagePanel.textContent = text('Could not load usage. Try refreshing.', '暂时无法读取用量，请刷新重试。');
+    } else usage?.hide();
+    if (own) {
       tabs.replaceChildren(...Object.entries(areas).map(([key, label]) => {
         const tab = button(tr(label), () => {
           if (key !== kind) select(key === 'academic' ? academicEntries()[0] : null, key);
@@ -440,10 +454,13 @@
         tab.disabled = Boolean(busy);
         return tab;
       }));
+    } else {
+      tabs.replaceChildren();
+    }
+    if (showContent) {
       renderLibrary();
       renderEditor();
     } else {
-      tabs.replaceChildren();
       library.replaceChildren();
       editor.replaceChildren();
     }
@@ -656,9 +673,15 @@
       render();
       return;
     }
+    if (kind === 'sprout') {
+      setStatus(null);
+      render();
+      return;
+    }
     if (loaded || busy) return;
     lock(true);
     setStatus(['Loading site content…', '正在加载网站内容…']);
+    render();
     try {
       const [result, defaults] = await Promise.all([account.request(base + 'content'), loadAcademicDefaults()]);
       if (!account.viewer?.owner) return;
