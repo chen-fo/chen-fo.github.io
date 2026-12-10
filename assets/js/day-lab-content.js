@@ -9,6 +9,12 @@
   const idPattern = /^[a-z0-9][a-z0-9_-]{0,99}$/i;
   const requestedSection = new URLSearchParams(location.search).get('id');
   const currentSection = customTitle ? requestedSection : navigation?.querySelector('[aria-current="page"]')?.dataset.sectionId;
+  const dateFormat = {timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric'};
+  const postDateFormats = {
+    en: new Intl.DateTimeFormat('en', dateFormat),
+    'zh-CN': new Intl.DateTimeFormat('zh-CN', dateFormat)
+  };
+  const datetimeFormat = new Intl.DateTimeFormat('en', {...dateFormat, month: '2-digit', day: '2-digit'});
   const defaults = new Map(Array.from(navigation?.querySelectorAll('[data-section-id]') || [], (link, index) =>
     [link.dataset.sectionId, {title: link.dataset.sectionTitle, href: link.href, order: index + 1, builtin: true}]));
   let published;
@@ -135,14 +141,33 @@
     return null;
   }
 
-  function renderPost({id, data}, open) {
+  function postDate(updatedAt) {
+    if (!Number.isSafeInteger(updatedAt) || updatedAt <= 0 || !Number.isFinite(new Date(updatedAt).getTime())) return null;
+    const chinese = window.dayLabLocale?.language === 'zh-CN';
+    const locale = chinese ? 'zh-CN' : 'en';
+    const date = postDateFormats[locale].format(updatedAt);
+    const time = element('time', 'day-lab-post-date', chinese ? '更新于 ' + date : 'Updated ' + date);
+    const parts = Object.fromEntries(datetimeFormat.formatToParts(updatedAt).map(part => [part.type, part.value]));
+    time.dateTime = [parts.year, parts.month, parts.day].join('-');
+    return time;
+  }
+
+  function renderPost({id, data, updatedAt}, open) {
     const article = element('details', 'card day-lab-post');
     article.id = 'post-' + id;
     article.open = open;
     const header = element('summary');
     const cover = image(data.cover, data.coverAlt, 'day-lab-post-cover');
     if (cover) header.append(cover);
-    header.append(element('span', 'day-lab-post-title', title(data, id)));
+    const name = element('span', 'day-lab-post-title', title(data, id));
+    const date = posts.dataset.dayLabPosts === 'places' ? postDate(updatedAt) : null;
+    if (date) {
+      const caption = element('span', 'day-lab-post-caption');
+      caption.append(name, date);
+      header.append(caption);
+    } else {
+      header.append(name);
+    }
     article.append(header);
 
     const primary = window.dayLabLocale?.language === 'zh-CN' ? data.blocksZh : data.blocks;

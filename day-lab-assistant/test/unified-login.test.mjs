@@ -501,6 +501,38 @@ test('Day Lab publishing uses the signed owner identity and keeps draft changes 
   assert.deepEqual(await (await change('discard')).json(), {item: null});
 });
 
+test('only daily posts expose their last publication time and draft updates leave it intact', async t => {
+  const {login, request, env} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
+  const {session: {token}} = await login();
+  let now = Date.now();
+  const originalTime = now - 1000;
+  t.mock.method(Date, 'now', () => now);
+  const put = (id, section, action) => request('/day-lab/admin/content', {
+    token, method: 'PUT', data: {id, kind: 'post', action, data: {section, title: id}}
+  });
+  const publicPosts = async () => (await (await request('/day-lab/content')).json()).items;
+  const old = JSON.stringify({section: 'places', title: 'Earlier post'});
+  await env.DB.prepare(`INSERT INTO day_lab_content (kind, id, live, draft, updated_at)
+    VALUES ('post', 'older-daily', ?, NULL, ?), ('post', 'older-with-draft', ?, ?, ?)`)
+    .bind(old, originalTime, old, old, now).run();
+  assert.equal((await put('daily-post', 'places', 'publish')).status, 200);
+  assert.equal((await put('writing-post', 'writing', 'publish')).status, 200);
+  const firstPublishedAt = now;
+  now += 1000;
+  assert.equal((await put('daily-post', 'places', 'draft')).status, 200);
+  assert.equal((await put('older-daily', 'places', 'draft')).status, 200);
+  assert.equal((await put('older-with-draft', 'places', 'discard')).status, 200);
+  let publicById = new Map((await publicPosts()).map(post => [post.id, post]));
+  assert.equal(publicById.get('daily-post').updatedAt, firstPublishedAt);
+  assert.equal(publicById.get('older-daily').updatedAt, originalTime);
+  assert.equal(publicById.get('older-with-draft').updatedAt, undefined);
+  assert.equal(publicById.get('writing-post').updatedAt, undefined);
+  now += 1000;
+  assert.equal((await put('daily-post', 'places', 'publish')).status, 200);
+  publicById = new Map((await publicPosts()).map(post => [post.id, post]));
+  assert.equal(publicById.get('daily-post').updatedAt, now);
+});
+
 test('video blocks publish canonical YouTube and Bilibili URLs while drafts stay private', async t => {
   const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
   const {session: {token}} = await login();

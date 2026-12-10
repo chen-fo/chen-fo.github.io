@@ -2,6 +2,7 @@ import siteVideo from '../../assets/js/site-video.js';
 
 const contentKinds = new Set(['section', 'post', 'playlist', 'recipe']);
 const academicPages = new Set(['academic-about', 'academic-research', 'academic-publications']);
+const dailySection = 'places';
 const safeId = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/;
 const imageKey = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const imagePath = '/day-lab/image/';
@@ -185,10 +186,19 @@ function ownerItem(row) {
 
 export async function readPublishedContent(db) {
   const {results} = await db.prepare(
-    `SELECT kind, id, live FROM day_lab_content WHERE live IS NOT NULL
+    `SELECT kind, id, live, CASE WHEN draft IS NULL THEN updated_at END AS legacy_updated_at
+     FROM day_lab_content WHERE live IS NOT NULL
      ORDER BY kind, coalesce(json_extract(live, '$.order'), 0), updated_at DESC, id`
   ).all();
-  return {items: results.map(row => ({kind: row.kind, id: row.id, data: JSON.parse(row.live)}))};
+  return {items: results.map(row => {
+    const {lastPublishedAt, ...data} = JSON.parse(row.live);
+    const item = {kind: row.kind, id: row.id, data};
+    if (row.kind === 'post' && data.section === dailySection) {
+      const date = lastPublishedAt === undefined ? row.legacy_updated_at : lastPublishedAt;
+      if (Number.isSafeInteger(date) && date > 0) item.updatedAt = date;
+    }
+    return item;
+  })};
 }
 
 export async function readOwnerContent(db) {
@@ -237,8 +247,15 @@ export async function writeOwnerContent(db, {id, kind, data, action}) {
   requireValid(typeof id === 'string' && safeId.test(id) && contentKinds.has(kind));
   requireValid(kind === 'post' || !academicPages.has(id));
   const now = Date.now();
+  // Capture a legacy live date before a draft operation changes the row's timestamp.
+  const retainDailyDate = `live = CASE
+    WHEN kind = 'post' AND json_extract(live, '$.section') = '${dailySection}'
+      AND json_type(live, '$.lastPublishedAt') IS NULL
+    THEN json_set(live, '$.lastPublishedAt', CASE WHEN draft IS NULL AND updated_at > 0 THEN updated_at END)
+    ELSE live END`;
   if (action === 'unpublish' || action === 'discard') {
-    const update = action === 'unpublish' ? 'draft = COALESCE(draft, live), live = NULL' : 'draft = NULL';
+    const update = action === 'unpublish' ? 'draft = COALESCE(draft, live), live = NULL'
+      : 'draft = NULL, ' + retainDailyDate;
     const row = await db.prepare(
       `UPDATE day_lab_content SET ${update}, updated_at = ?
        WHERE kind = ? AND id = ? RETURNING kind, id, draft, live, updated_at`
@@ -250,7 +267,8 @@ export async function writeOwnerContent(db, {id, kind, data, action}) {
   const publish = action === 'publish';
   const normalized = normalizeData(kind, id, data, publish);
   const publishingRecipe = publish && kind === 'recipe';
-  const assignments = publish ? 'draft = NULL, live = excluded.live' : 'draft = excluded.draft';
+  if (publish && kind === 'post' && normalized.section === dailySection) normalized.lastPublishedAt = now;
+  const assignments = publish ? 'draft = NULL, live = excluded.live' : 'draft = excluded.draft, ' + retainDailyDate;
   const insert = db.prepare(
     `INSERT INTO day_lab_content (kind, id, draft, live, updated_at)
      SELECT ?1, ?2, ?3, ?4, ?5 WHERE (?6 = '' OR NOT EXISTS (
