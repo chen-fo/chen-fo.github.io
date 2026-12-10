@@ -12,8 +12,7 @@
   const translate = (english, chinese) => locale.language === 'zh-CN' ? chinese : english;
   const labels = [...composer.querySelectorAll('[data-comment-zh]')].map(node => [node, node.textContent]);
   const unified = composer.hasAttribute('data-unified-auth');
-  const publicRecipes = JSON.parse(byId('lab-catalog').textContent);
-  const categories = [...new Set([...publicRecipes.map(recipe => recipe.kind), 'Coffee', 'Tea', 'Matcha', 'Cocoa', 'Blends', 'Cooking', 'Home DIY', 'Gardening'])];
+  let publicRecipes = JSON.parse(byId('lab-catalog').textContent);
   let copied = false;
 
   function marker(data) {
@@ -75,6 +74,8 @@
   window.dayLabHandoff = { marker, issue, attachmentMarker };
 
   function translateForm() {
+    const categories = [...new Set([...publicRecipes.map(recipe => recipe.kind),
+      'Coffee', 'Tea', 'Matcha', 'Cocoa', 'Blends', 'Cooking', 'Home DIY', 'Gardening'])];
     for (const [node, english] of labels) node.textContent = translate(english, node.dataset.commentZh);
     const selected = template.value;
     const kind = category.value;
@@ -170,4 +171,8 @@
     byId('recipe-thread')?.scrollIntoView({ block: 'nearest' });
   });
   document.addEventListener('day-lab:language', translateForm);
+  document.addEventListener('day-lab:catalog', ({detail: {recipes}}) => {
+    publicRecipes = recipes;
+    translateForm();
+  });
 })();

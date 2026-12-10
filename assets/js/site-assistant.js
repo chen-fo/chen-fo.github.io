@@ -102,7 +102,8 @@
     ['identity', 'loginIdentity']
   ]);
   const serverErrors = new Set(['provider_quota', 'provider_busy', 'unavailable', 'unauthorized',
-    'invalid', 'discussion_login', 'discussion_access', 'discussion_pending', 'not_found']);
+    'invalid', 'discussion_login', 'discussion_access', 'discussion_pending', 'not_found',
+    'forbidden', 'conflict', 'too_large', 'unsupported_image']);
   const storedToken = () => get(local, sharedSessionKey) || get(session, sessionKey);
 
   let language = window.dayLabLocale?.language || get(local, 'day-lab-language') ||
@@ -117,6 +118,7 @@
   let accountError = '';
   let attempt = 0;
   const dayLab = /\/day-lab(?:\/|\.html)?$/.test(location.pathname);
+  const dayLabManager = /\/day-lab\/manage\/?$/.test(location.pathname);
   const zh = () => /^zh\b/i.test(language);
   const t = key => labels[key][zh() ? 1 : 0];
 
@@ -282,7 +284,7 @@
         .map(value => value.toString(16).padStart(2, '0')).join('');
       const hashed = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
       const challenge = btoa(String.fromCharCode(...new Uint8Array(hashed))).replace(/=+$/u, '').replace(/\+/g, '-').replace(/\//g, '_');
-      const fromCommunity = dayLab && /^#[\w+=/-]{1,145}$/.test(returnHash || '');
+      const fromCommunity = (dayLab || dayLabManager) && /^#[\w+=/-]{1,145}$/.test(returnHash || '');
       set(session, loginKey, JSON.stringify({
         verifier, returnPath: location.pathname + location.search + (fromCommunity ? returnHash : location.hash),
         openAssistant: !fromCommunity
@@ -383,6 +385,24 @@
       }
       throw failure;
     }
+  }
+
+  async function accountImageRequest(path, {method = 'GET', body} = {}) {
+    const upload = method === 'POST' && path === '/day-lab/admin/image' && body instanceof Blob;
+    const download = method === 'GET' && /^\/day-lab\/admin\/image\/[A-Za-z0-9._-]+$/.test(path);
+    if (!upload && !download) throw new Error('invalid');
+    const bearer = token;
+    if (!bearer) throw new Error('unauthorized');
+    const headers = {Authorization: 'Bearer ' + bearer};
+    if (upload) headers['Content-Type'] = body.type || 'application/octet-stream';
+    const response = await fetch(endpoint + path, {
+      method, body, headers, cache: 'no-store', signal: AbortSignal.timeout?.(45000)
+    });
+    if (response.status === 401 && bearer === token) {
+      endSession();
+      render();
+    }
+    return response;
   }
 
   function demo(question) {
@@ -513,7 +533,8 @@
       get error() { return accountError ? t(accountError) : ''; },
       ready: restoreSession(),
       login,
-      request: accountRequest
+      request: accountRequest,
+      requestRaw: accountImageRequest
     };
     window.siteAccount = account;
     document.dispatchEvent(new CustomEvent('site-account:ready', {detail: {account}}));

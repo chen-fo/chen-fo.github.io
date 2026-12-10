@@ -8,13 +8,15 @@
     <meta name="description" content="Book recommendations and music to share." data-i18n-content>
     <title>Books &amp; Music | Day Lab | Fanke Chen</title>
     <link rel="canonical" href="https://chen-fo.github.io/day-lab/books-music/">
-    <link rel="stylesheet" href="/assets/css/day-lab.css?v=1796835783">
+    <link rel="stylesheet" href="/assets/css/day-lab.css?v=1796879805">
+    <link rel="stylesheet" href="/assets/css/day-lab-content.css?v=1796879805">
     
-    <script src="/assets/js/day-lab-locale.js?v=1796835783" defer></script>
+    <script src="/assets/js/day-lab-locale.js?v=1796879805" defer></script>
+    <script src="/assets/js/day-lab-content.js?v=1796879805" defer></script>
     <noscript><style>.requires-js { display: none !important; }</style></noscript>
   </head>
   <body>
-    <link rel="stylesheet" href="/assets/css/site-assistant.css?v=1796835783">
+    <link rel="stylesheet" href="/assets/css/site-assistant.css?v=1796879805">
 <aside id="site-assistant" class="site-assistant" data-sprout-scene="music" hidden data-api="https://site-assistant.day-lab-assistant.workers.dev">
   <button class="site-assistant-launch" type="button" aria-controls="site-assistant-panel" aria-expanded="false" aria-label="Chat with Sprout">
     <span class="sprout-figure" aria-hidden="true">
@@ -65,8 +67,8 @@
     </footer>
   </section>
 </aside>
-<script src="/assets/js/sprout-motion.js?v=1796835783" defer></script>
-<script src="/assets/js/site-assistant.js?v=1796835783" async></script>
+<script src="/assets/js/sprout-motion.js?v=1796879805" defer></script>
+<script src="/assets/js/site-assistant.js?v=1796879805" async></script>
 
 
     <header class="site-header">
@@ -83,90 +85,39 @@
       <h1>
 <span aria-hidden="true">🧪</span> <span data-i18n>Day Lab</span>
 </h1>
-      <nav class="section-nav" aria-label="Day Lab sections" data-i18n-aria-label>
+      <nav class="section-nav" aria-label="Day Lab sections" data-i18n-aria-label data-day-lab-nav data-content-api="https://site-assistant.day-lab-assistant.workers.dev" data-custom-section="/day-lab/section/">
         
         
-          <a href="/day-lab/" data-i18n>Recipes &amp; DIY</a>
+          
+          <a href="/day-lab/" data-section-id="recipes" data-section-title="Recipes &amp; DIY" data-i18n>Recipes &amp; DIY</a>
         
-          <a href="/day-lab/places/" data-i18n>Places</a>
+          
+          <a href="/day-lab/places/" data-section-id="places" data-section-title="Places" data-i18n>Places</a>
         
-          <a href="/day-lab/writing/" data-i18n>Writing</a>
+          
+          <a href="/day-lab/writing/" data-section-id="writing" data-section-title="Writing" data-i18n>Writing</a>
         
-          <a href="/day-lab/books-music/" aria-current="page" data-i18n>Books &amp; Music</a>
+          
+          <a href="/day-lab/books-music/" data-section-id="books-music" data-section-title="Books &amp; Music" aria-current="page" data-i18n>Books &amp; Music</a>
         
       </nav>
-      
-<section aria-labelledby="playlists-title">
+      <div data-day-lab-posts="books-music"></div>
+<section aria-labelledby="playlists-title" hidden>
   <h2 id="playlists-title" data-i18n>Playlists</h2>
+  <div data-day-lab-playlists>
   
-    
-    
-    <details class="playlist" id="playlist-years-of-pilgrimage" data-playlist-id="years-of-pilgrimage">
-      <summary>
-        <img class="playlist-artwork" src="/assets/img/playlists/xun-li-zhi-nian.png" alt="" width="112" height="112">
-        <strong class="playlist-copy">
-          <span lang="en">Years of Pilgrimage</span>
-          <span lang="zh-CN">巡礼之年</span>
-        </strong>
-        <span class="playlist-doodles" aria-hidden="true"></span>
-      </summary>
-      <div class="playlist-content">
-        <p class="playlist-copy playlist-intro">
-          <span lang="en">I don’t go looking, and I’m in no hurry to arrive.<br>
-I only hope that on the day you appear, memory finds its way back too.</span>
-          <span lang="zh-CN">我不刻意寻找，也不急于抵达。<br>
-只愿你出现那天，记忆也恰好归来。</span>
-        </p>
-        <ol class="music-tracks">
-          
-            
-            
-            <li id="track-heroes" data-track-id="heroes" tabindex="-1">
-              <a href="https://c6.y.qq.com/base/fcgi-bin/u?__=H2bm7d4IgWCD" rel="external nofollow noopener" target="_blank">Heroes</a>
-              
-                <span class="playlist-copy muted">
-                  ·
-                  
-                    <a lang="en" href="https://en.wikipedia.org/wiki/David_Bowie" rel="external nofollow noopener" target="_blank">David Bowie</a>
-                    <a lang="zh-CN" href="https://bkso.baidu.com/item/%E5%A4%A7%E5%8D%AB%C2%B7%E9%B2%8D%E4%BC%8A/6409859" rel="external nofollow noopener" target="_blank">大卫·鲍伊</a>
-                  
-                </span>
-              
-              
-                <button type="button" class="track-ask playlist-copy" hidden>
-                  <span lang="en">Ask Sprout</span><span lang="zh-CN">问小芽</span>
-                </button>
-              
-            </li>
-          
-            
-            
-            <li id="track-here-there-and-everywhere-live" data-track-id="here-there-and-everywhere-live" tabindex="-1">
-              <a href="https://c6.y.qq.com/base/fcgi-bin/u?__=UMXbJ2m8qkjH" rel="external nofollow noopener" target="_blank">Here, There and Everywhere (Live)</a>
-              
-                <span class="playlist-copy muted">
-                  ·
-                  
-                    <a lang="en" href="https://en.wikipedia.org/wiki/Paul_McCartney" rel="external nofollow noopener" target="_blank">Paul McCartney</a>
-                    <a lang="zh-CN" href="https://bkso.baidu.com/item/%E4%BF%9D%E7%BD%97%C2%B7%E9%BA%A6%E5%8D%A1%E7%89%B9%E5%B0%BC/4511760" rel="external nofollow noopener" target="_blank">保罗·麦卡特尼</a>
-                  
-                </span>
-              
-              
-                <button type="button" class="track-ask playlist-copy" hidden>
-                  <span lang="en">Ask Sprout</span><span lang="zh-CN">问小芽</span>
-                </button>
-              
-            </li>
-          
-        </ol>
-      </div>
-    </details>
-  
+  </div>
 </section>
-<script src="/assets/js/day-lab-music.js?v=1796835783" defer></script>
+<p class="section-empty" data-day-lab-empty data-i18n hidden>No book or music recommendations yet.</p>
+<script src="/assets/js/day-lab-music.js?v=1796879805" defer></script>
 
-
+      
+        <footer class="day-lab-footer">
+          <a href="/day-lab/manage/" class="day-lab-bilingual">
+            <span lang="en">Content management</span><span lang="zh-CN">内容管理</span>
+          </a>
+        </footer>
+      
     </main>
   </body>
 </html>

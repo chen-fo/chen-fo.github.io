@@ -1,0 +1,208 @@
+(() => {
+  'use strict';
+
+  const navigation = document.querySelector('[data-day-lab-nav]');
+  const endpoint = navigation?.dataset.contentApi;
+  const posts = document.querySelector('[data-day-lab-posts]');
+  const empty = document.querySelector('[data-day-lab-empty]');
+  const customTitle = document.getElementById('day-lab-section-title');
+  const idPattern = /^[a-z0-9][a-z0-9_-]{0,99}$/i;
+  const requestedSection = new URLSearchParams(location.search).get('id');
+  const currentSection = customTitle ? requestedSection : navigation?.querySelector('[aria-current="page"]')?.dataset.sectionId;
+  const defaults = new Map(Array.from(navigation?.querySelectorAll('[data-section-id]') || [], (link, index) =>
+    [link.dataset.sectionId, {title: link.dataset.sectionTitle, href: link.href, order: index + 1, builtin: true}]));
+  let published;
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function url(value) {
+    if (typeof value !== 'string' || !value.trim()) return '';
+    try {
+      const base = value.startsWith('/day-lab/image/') && endpoint ? endpoint : location.href;
+      const candidate = new URL(value, base);
+      if (candidate.protocol === 'https:' || candidate.origin === location.origin && candidate.protocol === 'http:') {
+        return candidate.href;
+      }
+    } catch { /* Malformed URL */ }
+    return '';
+  }
+
+  async function load() {
+    if (!endpoint) return null;
+    try {
+      const response = await fetch(new URL('/day-lab/content', endpoint), {
+        cache: 'no-store', signal: AbortSignal.timeout(6500)
+      });
+      if (!response.ok) return null;
+      const body = await response.json();
+      if (!Array.isArray(body?.items)) return null;
+      return {items: body.items.filter(item => idPattern.test(item?.id || '') && typeof item.data === 'object' && item.data)};
+    } catch {
+      return null;
+    }
+  }
+
+  window.dayLabContentUrl = url;
+  window.dayLabPublishedContent = load();
+
+  function title(data, fallback = '') {
+    return window.dayLabLocale?.language === 'zh-CN'
+      ? data.titleZh || data.title || fallback
+      : data.title || data.titleZh || fallback;
+  }
+
+  function customHref(id) {
+    const target = new URL(navigation.dataset.customSection, location.href);
+    target.searchParams.set('id', id);
+    return target.href;
+  }
+
+  function sections() {
+    const available = new Map(defaults);
+    for (const {id, data} of published.items.filter(item => item.kind === 'section')) {
+      const builtin = defaults.get(id);
+      available.set(id, {
+        title: data.title || builtin?.title,
+        titleZh: data.titleZh,
+        order: data.order ?? builtin?.order ?? 1000,
+        href: builtin?.href || customHref(id)
+      });
+    }
+    return available;
+  }
+
+  function syncEmpty() {
+    if (!empty || customTitle?.hidden) return;
+    empty.hidden = Boolean(posts?.firstElementChild || document.querySelector('[data-day-lab-playlists] .playlist'));
+  }
+
+  function sectionTitle(section, id) {
+    if (section.builtin) return window.dayLabLocale?.text(section.title) || section.title;
+    return title(section, id);
+  }
+
+  function fillNavigation(available) {
+    const links = [...available].sort((a, b) => a[1].order - b[1].order).map(([id, section]) => {
+      const link = element('a', '', sectionTitle(section, id));
+      link.href = section.href;
+      if (id === currentSection) link.setAttribute('aria-current', 'page');
+      return link;
+    });
+    navigation.replaceChildren(...links);
+  }
+
+  function image(src, alt, className) {
+    const source = url(src);
+    if (!source) return null;
+    const picture = element('img', className);
+    picture.src = source;
+    picture.alt = alt || '';
+    picture.loading = 'lazy';
+    picture.decoding = 'async';
+    return picture;
+  }
+
+  function figure(src, alt, caption) {
+    const picture = image(src, alt);
+    if (!picture) return null;
+    const frame = element('figure', 'day-lab-figure');
+    frame.append(picture);
+    if (caption) frame.append(element('figcaption', 'muted', caption));
+    return frame;
+  }
+
+  function renderBlock(block) {
+    if (block.type === 'heading') return element('h3', '', block.text);
+    if (block.type === 'text') return element('p', 'day-lab-post-text', block.text);
+    if (block.type === 'image') return figure(block.url, block.alt, block.text);
+    if (block.type === 'link') {
+      const href = url(block.url);
+      if (!href) return null;
+      const link = element('a', '', block.text || href);
+      link.href = href;
+      const line = element('p');
+      line.append(link);
+      return line;
+    }
+    return null;
+  }
+
+  function renderPost({id, data}, open) {
+    const article = element('details', 'card day-lab-post');
+    article.id = 'post-' + id;
+    article.open = open;
+    const header = element('summary');
+    const cover = image(data.cover, data.coverAlt, 'day-lab-post-cover');
+    if (cover) header.append(cover);
+    header.append(element('span', 'day-lab-post-title', title(data, id)));
+    article.append(header);
+
+    const primary = window.dayLabLocale?.language === 'zh-CN' ? data.blocksZh : data.blocks;
+    const alternate = window.dayLabLocale?.language === 'zh-CN' ? data.blocks : data.blocksZh;
+    const content = element('div', 'day-lab-post-body');
+    for (const block of primary?.length ? primary : alternate || []) {
+      const node = renderBlock(block);
+      if (node) content.append(node);
+    }
+    article.append(content);
+    return article;
+  }
+
+  function locatePost() {
+    const id = location.hash.slice(1);
+    if (!id.startsWith('post-')) return;
+    const post = document.getElementById(id);
+    if (!post?.matches('details.day-lab-post')) return;
+    post.open = true;
+    post.scrollIntoView({block: 'start'});
+  }
+
+  function draw() {
+    if (!published || !navigation) return;
+    const available = sections();
+    fillNavigation(available);
+    if (customTitle) {
+      const current = available.get(currentSection);
+      document.querySelector('[data-day-lab-missing]').hidden = Boolean(current);
+      customTitle.hidden = !current;
+      if (!current) return;
+      customTitle.textContent = sectionTitle(current, currentSection);
+      document.title = customTitle.textContent + ' | ' + document.title.split(' | ').slice(1).join(' | ');
+    }
+    if (!posts) return;
+    const open = new Set([...posts.querySelectorAll('details[open]')].map(post => post.id));
+    const section = posts.dataset.dayLabPosts || currentSection;
+    const entries = published.items
+      .filter(item => item.kind === 'post' && item.data.section === section)
+      .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
+    posts.replaceChildren(...entries.map(entry => renderPost(entry, open.has('post-' + entry.id))));
+    syncEmpty();
+  }
+
+  document.addEventListener('day-lab:playlists', syncEmpty);
+  document.addEventListener('day-lab:language', draw);
+  window.addEventListener('hashchange', locatePost);
+  window.dayLabPublishedContent.then(content => {
+    published = content;
+    if (published) {
+      draw();
+      locatePost();
+    } else if (customTitle) {
+      document.querySelector('[data-day-lab-missing]').hidden = false;
+    } else if (empty && endpoint) {
+      const message = element('p', 'section-empty day-lab-bilingual');
+      const english = element('span', '', 'This section is temporarily unavailable.');
+      const chinese = element('span', '', '这个栏目暂时无法打开。');
+      english.lang = 'en';
+      chinese.lang = 'zh-CN';
+      message.setAttribute('role', 'status');
+      message.append(english, chinese);
+      empty.after(message);
+    }
+  });
+})();
