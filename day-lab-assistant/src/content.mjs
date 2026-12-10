@@ -184,12 +184,19 @@ function ownerItem(row) {
   };
 }
 
-export async function readPublishedContent(db) {
-  const {results} = await db.prepare(
+export async function readPublishedContent(db, section = null) {
+  if (section !== null) requireValid(typeof section === 'string' && safeId.test(section));
+  const filter = section === null ? '' : `AND (kind = 'section'
+    OR (kind = 'post' AND json_extract(live, '$.section') = ?1)
+    OR (kind = 'recipe' AND ?1 = 'recipes')
+    OR (kind = 'playlist' AND ?1 = 'books-music'))`;
+  const read = db.prepare(
     `SELECT kind, id, live, CASE WHEN draft IS NULL THEN updated_at END AS legacy_updated_at
      FROM day_lab_content WHERE live IS NOT NULL
+     ${filter}
      ORDER BY kind, coalesce(json_extract(live, '$.order'), 0), updated_at DESC, id`
-  ).all();
+  );
+  const {results} = await (section === null ? read : read.bind(section)).all();
   return {items: results.map(row => {
     const {lastPublishedAt, ...data} = JSON.parse(row.live);
     const item = {kind: row.kind, id: row.id, data};

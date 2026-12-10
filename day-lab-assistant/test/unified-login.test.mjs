@@ -533,6 +533,35 @@ test('only daily posts expose their last publication time and draft updates leav
   assert.equal(publicById.get('daily-post').updatedAt, now);
 });
 
+test('public section requests include navigation and published content for just that section', async t => {
+  const {request, env} = fixture(t, {});
+  const rows = [
+    ['section', 'places', {title: 'Daily'}],
+    ['section', 'books-music', {title: 'Books & Music'}],
+    ['post', 'daily', {section: 'places', title: 'Daily note'}],
+    ['post', 'book-note', {section: 'books-music', title: 'Book note'}],
+    ['post', 'recipe-note', {section: 'recipes', title: 'Recipe note'}],
+    ['post', 'writing', {section: 'writing', title: 'A story'}],
+    ['playlist', 'songs', {title: 'Songs'}],
+    ['recipe', 'coffee', {name: 'Coffee'}]
+  ];
+  const insert = env.DB.prepare('INSERT INTO day_lab_content (kind, id, live, draft) VALUES (?, ?, ?, ?)');
+  await env.DB.batch(rows.map(([kind, id, data]) => insert.bind(kind, id, JSON.stringify(data), null)));
+  await insert.bind('post', 'private', null, JSON.stringify({section: 'places', title: 'Unpublished'})).run();
+  const ids = async section => {
+    const url = '/day-lab/content' + (section ? '?section=' + section : '');
+    const response = await request(url, {siteOrigin: null});
+    assert.equal(response.status, 200);
+    return (await response.json()).items.map(item => item.id).sort();
+  };
+  assert.deepEqual(await ids('places'), ['books-music', 'daily', 'places']);
+  assert.deepEqual(await ids('books-music'), ['book-note', 'books-music', 'places', 'songs']);
+  assert.deepEqual(await ids('recipes'), ['books-music', 'coffee', 'places', 'recipe-note']);
+  assert.deepEqual(await ids('empty-section'), ['books-music', 'places']);
+  assert.deepEqual(await ids(''), rows.map(([, id]) => id).sort());
+  assert.equal((await request('/day-lab/content?section=bad%20id')).status, 400);
+});
+
 test('video blocks publish canonical YouTube and Bilibili URLs while drafts stay private', async t => {
   const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
   const {session: {token}} = await login();

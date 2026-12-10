@@ -531,7 +531,7 @@ async function handle(request, env) {
 
   try {
     if (request.method === 'GET' && url.pathname === '/day-lab/content') {
-      return json(settings.origin, await readPublishedContent(env.DB));
+      return json(settings.origin, await readPublishedContent(env.DB, url.searchParams.get('section')));
     }
     const publicImage = url.pathname.match(/^\/day-lab\/image\/([^/]+)$/);
     if (request.method === 'GET' && publicImage) return await dayLabImage(env, settings.origin, publicImage[1], false);
