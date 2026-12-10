@@ -501,6 +501,50 @@ test('Day Lab publishing uses the signed owner identity and keeps draft changes 
   assert.deepEqual(await (await change('discard')).json(), {item: null});
 });
 
+test('video blocks publish canonical YouTube and Bilibili URLs while drafts stay private', async t => {
+  const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
+  const {session: {token}} = await login();
+  const write = (action, urls) => request('/day-lab/admin/content', {token, method: 'PUT', data: {
+    id: 'movie', kind: 'post', action, data: {
+      section: 'places', title: 'Travel video',
+      blocks: urls.map(url => ({type: 'video', url, alt: 'Footage', text: 'Recorded on location.'}))
+    }
+  }});
+  assert.equal((await write('draft', [''])).status, 200);
+  assert.deepEqual((await (await request('/day-lab/content')).json()).items, []);
+  const urls = ['https://youtu.be/UkWd0azv3fQ?si=example', 'https://www.bilibili.com/video/BV1B7411m7LV/?p=2'];
+  assert.equal((await write('publish', urls)).status, 200);
+  const [post] = (await (await request('/day-lab/content')).json()).items;
+  assert.deepEqual(post.data.blocks.map(block => block.url), [
+    'https://www.youtube.com/watch?v=UkWd0azv3fQ', urls[1]
+  ]);
+  for (const url of ['', 'https://youtu.be.example/UkWd0azv3fQ', 'https://b23.tv/short', 'https://www.youtube.com:444/watch?v=UkWd0azv3fQ']) {
+    assert.equal((await write('publish', [url])).status, 400);
+  }
+});
+
+test('academic page records retain editable text and keep their fixed page identifiers', async t => {
+  const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
+  const {session: {token}} = await login();
+  const write = (id, section, kind = 'post', action = 'publish') => request('/day-lab/admin/content', {
+    token, method: 'PUT', data: {id, kind, action, data: {
+      section, title: 'About', address: 'Tongji University\nShanghai, China',
+      blocks: [{type: 'markdown', text: '## Research\n\nAbout **robotics**.'}]
+    }}
+  });
+  assert.equal((await write('other-page', 'academic-about')).status, 400);
+  assert.equal((await write('academic-about', 'places')).status, 400);
+  assert.equal((await write('academic-about', 'academic-about', 'section')).status, 400);
+  assert.equal((await write('normal', 'places')).status, 400);
+  assert.equal((await write('academic-about', 'academic-about', 'post', 'draft')).status, 200);
+  assert.deepEqual((await (await request('/day-lab/content')).json()).items, []);
+  const publish = await write('academic-about', 'academic-about');
+  assert.equal(publish.status, 200);
+  const [about] = (await (await request('/day-lab/content')).json()).items;
+  assert.equal(about.data.address, 'Tongji University\nShanghai, China');
+  assert.equal(about.data.blocks[0].text, '## Research\n\nAbout **robotics**.');
+});
+
 test('uploaded photos require the owner to upload or preview and are public only when used as published images', async t => {
   const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
   const {session: {token}} = await login();

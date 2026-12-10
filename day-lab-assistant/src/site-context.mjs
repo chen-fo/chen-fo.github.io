@@ -3,6 +3,15 @@ import {loadCommunityContext} from './community-context.mjs';
 import {readPublishedContent} from './content.mjs';
 
 const cacheLifetime = 5 * 60 * 1000;
+const academicPaths = new Map([
+  ['academic-about', '/'],
+  ['academic-research', '/research/'],
+  ['academic-publications', '/publications/']
+]);
+const dayLabPaths = new Map([
+  ['recipes', '/day-lab/'], ['places', '/day-lab/places/'],
+  ['writing', '/day-lab/writing/'], ['books-music', '/day-lab/books-music/']
+]);
 let cachedSource;
 
 async function publicContent(origin) {
@@ -39,6 +48,20 @@ function recipeText(recipe, origin, chinese) {
   ].filter(Boolean).join('\n').slice(0, 1200);
 }
 
+function academicLibraryDocument(path, data) {
+  const title = data.title || data.titleZh;
+  const blocks = data.blocks?.length ? data.blocks : data.blocksZh;
+  const sections = [];
+  let heading = title;
+  for (const block of blocks || []) {
+    const text = [block.text, block.alt].filter(Boolean).join('\n');
+    if (block.type === 'heading') heading = block.text || title;
+    else if (text) sections.push({heading, text});
+  }
+  if (data.address) sections.push({heading: 'Address', text: data.address});
+  return {path, title, sections};
+}
+
 export async function loadSiteContext(env, {pagePath, recipeId, playlistId, trackId, language, questions = []} = {}) {
   const {origin} = new URL(env.SITE_ORIGIN);
   const nav = [
@@ -61,8 +84,14 @@ export async function loadSiteContext(env, {pagePath, recipeId, playlistId, trac
   }
 
   const question = questions.at(-1) || '';
+  const academic = new Map((items || []).filter(item => item.kind === 'post' &&
+    item.id === item.data.section && academicPaths.has(item.id))
+    .map(({id, data}) => [academicPaths.get(id), academicLibraryDocument(academicPaths.get(id), data)]));
   const library = items ? {
-    documents: source?.publicLibrary?.documents || [],
+    documents: [
+      ...(source?.publicLibrary?.documents || []).filter(doc => !academic.has(doc.path)),
+      ...academic.values()
+    ],
     playlists: items.filter(item => item.kind === 'playlist').map(({id, data}) => ({
       ...data, id, path: '/day-lab/books-music/'
     }))
@@ -74,13 +103,11 @@ export async function loadSiteContext(env, {pagePath, recipeId, playlistId, trac
   const selected = pagePath === '/day-lab/' && recipes.find(recipe => recipe.id === recipeId);
   const reading = readingContext({library, recipes, origin, pagePath, recipeId, playlistId, trackId, language, question});
   const rows = libraryRows(library, recipes, origin, reading.zh ? 'zh-CN' : 'en');
-  const sections = {recipes: '/day-lab/', places: '/day-lab/places/', writing: '/day-lab/writing/',
-    'books-music': '/day-lab/books-music/'};
   for (const {id, kind, data} of items || []) {
-    if (kind !== 'post') continue;
+    if (kind !== 'post' || academicPaths.has(id)) continue;
     const blocks = reading.zh ? data.blocksZh?.length ? data.blocksZh : data.blocks :
       data.blocks?.length ? data.blocks : data.blocksZh;
-    const path = sections[data.section] || '/day-lab/section/?id=' + encodeURIComponent(data.section);
+    const path = dayLabPaths.get(data.section) || '/day-lab/section/?id=' + encodeURIComponent(data.section);
     rows.push({
       title: (reading.zh ? data.titleZh : data.title) || data.title || data.titleZh,
       text: (blocks || []).map(block => block.text || block.alt).filter(Boolean).join('\n'),
@@ -99,7 +126,10 @@ export async function loadSiteContext(env, {pagePath, recipeId, playlistId, trac
     ...matches.map(m => [m.title, m.heading !== m.title ? m.heading : '', m.url, m.text].filter(Boolean).join('\n')),
     page ? ['Current blog article', page.title, page.excerpt].join('\n') : '',
     selectedText,
-    source && ['About ' + source.name, source.about.slice(0, 3800), source.address, source.zhihu, source.linkedin,
+    source && ['About ' + source.name,
+      academic.has('/') ? academic.get('/').sections.map(section => section.text).join('\n').slice(0, 3800)
+        : [source.about.slice(0, 3800), source.address].filter(Boolean).join('\n'),
+      source.zhihu, source.linkedin,
       'Contact links are on the About page.']
       .filter(Boolean).join('\n'),
     blog ? 'Recent blog posts\n' + blog : '',

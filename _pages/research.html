@@ -4,25 +4,7 @@ title: Research
 permalink: /research/
 description: Embodied intelligence and multi-agent reinforcement learning at Tongji University.
 hide_footer_credits: true
-# Add one entry per test with a title, video URL and caption describing the model,
-# task, test conditions and outcome. An English WebVTT captions URL is optional.
-trials: []
+academic_page: academic-research
 ---
 
-<h2>Robot manipulation</h2>
-<p>I study how vision-language-action policies learn from human demonstrations and improve through interaction with the robot's environment.</p>
-
-<h3 id="real-robot-tests">Real-robot tests</h3>
-{% for trial in page.trials %}
-<figure class="mb-4">
-  <video class="w-100" controls playsinline preload="metadata" aria-label="{{ trial.title | escape }}" src="{{ trial.video | relative_url | escape }}">
-    {% if trial.captions %}<track kind="captions" src="{{ trial.captions | relative_url | escape }}" srclang="en" label="English">{% endif %}
-  </video>
-  <figcaption><strong>{{ trial.title | escape }}</strong> &middot; {{ trial.caption | escape }}</figcaption>
-</figure>
-{% else %}
-<p>Videos of physical robot trials will appear here with the task, model and test conditions.</p>
-{% endfor %}
-
-<h2>Multi-agent reinforcement learning</h2>
-<p>My work on competitive agents considers how to learn about an unfamiliar opponent when only a limited number of rounds are available. See the <a href="{{ '/' | relative_url }}#publications">publication list</a> for the papers.</p>
+{% include academic-content.html page_id=page.academic_page %}

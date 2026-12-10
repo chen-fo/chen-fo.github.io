@@ -2,12 +2,15 @@
 layout: null
 sitemap: false
 ---
-{%- assign about = site.pages | where: 'url', '/' | first -%}
+{%- assign about = site.data.site_academic | where: 'id', 'academic-about' | first -%}
+{%- capture about_text -%}
+  {% for block in about.data.blocks %}{{ block.text | markdownify | strip_html }} {% endfor %}
+{%- endcapture -%}
 {
   "library": "/assets/data/site-library.json",
   "name": {{ site.first_name | append: ' ' | append: site.last_name | strip | jsonify }},
-  "about": {{ about.content | strip_html | strip | truncate: 5000 | jsonify }},
-  "address": {{ about.profile.address | strip_html | normalize_whitespace | jsonify }},
+  "about": {{ about_text | normalize_whitespace | truncate: 5000 | jsonify }},
+  "address": {{ about.data.address | normalize_whitespace | jsonify }},
   "zhihu": {{ site.zhihu_url | jsonify }},
   "linkedin": {{ site.linkedin_username | prepend: 'https://www.linkedin.com/in/' | jsonify }},
   "posts": [

@@ -1,21 +1,22 @@
 ---
 layout: day-lab
-title: Manage Day Lab
-permalink: /day-lab/manage/
-description: Day Lab's private publishing workspace.
+title: Site management
+permalink: /manage/
+description: The site owner's publishing workspace.
 sitemap: false
 ---
 <link rel="stylesheet" href="{{ '/assets/css/day-lab-admin.css' | relative_url }}?v={{ site.time | date: '%s' }}">
-<section class="day-lab-admin" id="content-manager" aria-labelledby="day-lab-admin-title">
+<section class="day-lab-admin" id="content-manager" aria-labelledby="day-lab-admin-title"
+         data-academic-url="{{ '/assets/data/site-academic.json' | relative_url }}">
   <div class="admin-heading">
-    <h2 id="day-lab-admin-title">Manage Day Lab</h2>
+    <h1 id="day-lab-admin-title">Site management</h1>
     <span id="day-lab-admin-owner" class="muted"></span>
   </div>
   <p id="day-lab-admin-status" role="status"></p>
   <button id="day-lab-admin-sign-in" class="btn primary" type="button" hidden>Sign in with GitHub</button>
   <div id="day-lab-admin-workspace" hidden>
     <div class="admin-toolbar">
-      <div id="day-lab-admin-tabs" class="admin-tabs"></div>
+      <div id="day-lab-admin-tabs" class="admin-tabs" role="group" aria-label="Content areas"></div>
       <a id="day-lab-admin-recipes" href="{{ '/day-lab/' | relative_url }}#catalog-tools">Manage recipes</a>
     </div>
     <div class="admin-grid">

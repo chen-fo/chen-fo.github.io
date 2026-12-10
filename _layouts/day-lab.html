@@ -5,15 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#f7f5ef">
     <meta name="description" content="{{ page.description | escape }}" data-i18n-content>
-    <title>{{ page.title | escape }} | Day Lab | {{ site.first_name }} {{ site.last_name }}</title>
+    <title>{{ page.title | escape }}{% unless page.permalink == '/manage/' %} | Day Lab{% endunless %} | {{ site.first_name }} {{ site.last_name }}</title>
+    {% if page.permalink == '/manage/' %}<meta name="robots" content="noindex">{% endif %}
     <link rel="canonical" href="{{ page.url | absolute_url }}">
     <link rel="stylesheet" href="{{ '/assets/css/day-lab.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     <link rel="stylesheet" href="{{ '/assets/css/day-lab-content.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+    <link rel="stylesheet" href="{{ '/assets/css/site-video.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     {% if page.permalink == '/day-lab/' %}
       <link rel="stylesheet" href="{{ '/assets/css/day-lab-community.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     {% endif %}
     <script src="{{ '/assets/js/day-lab-locale.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
-    <script src="{{ '/assets/js/day-lab-content.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+    <script src="{{ '/assets/js/site-video.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+    {% if page.permalink == '/manage/' %}
+      <script src="{{ '/assets/js/academic-content.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+    {% else %}
+      <script src="{{ '/assets/js/day-lab-content.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+    {% endif %}
     <noscript><style>.requires-js { display: none !important; }</style></noscript>
   </head>
   <body>
@@ -29,6 +36,7 @@
     </header>
 
     <main>
+      {% unless page.permalink == '/manage/' %}
       <h1><span aria-hidden="true">🧪</span> <span data-i18n>Day Lab</span></h1>
       <nav class="section-nav" aria-label="Day Lab sections" data-i18n-aria-label
            data-day-lab-nav data-content-api="{{ site.site_assistant_api | escape }}"
@@ -39,10 +47,11 @@
           <a href="{{ section.url | relative_url }}" data-section-id="{{ section_id | escape }}" data-section-title="{{ section.title | escape }}"{% if section.url == page.url %} aria-current="page"{% endif %} data-i18n>{{ section.title | escape }}</a>
         {% endfor %}
       </nav>
+      {% endunless %}
       {{ content }}
-      {% unless page.url == '/day-lab/manage/' %}
+      {% unless page.permalink == '/manage/' %}
         <footer class="day-lab-footer">
-          <a href="{{ '/day-lab/manage/' | relative_url }}" class="day-lab-bilingual">
+          <a href="{{ '/manage/' | relative_url }}?area=day-lab" class="day-lab-bilingual">
             <span lang="en">Content management</span><span lang="zh-CN">内容管理</span>
           </a>
         </footer>

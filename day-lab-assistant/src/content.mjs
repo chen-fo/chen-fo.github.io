@@ -1,4 +1,7 @@
+import siteVideo from '../../assets/js/site-video.js';
+
 const contentKinds = new Set(['section', 'post', 'playlist', 'recipe']);
+const academicPages = new Set(['academic-about', 'academic-research', 'academic-publications']);
 const safeId = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,99}$/;
 const imageKey = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const imagePath = '/day-lab/image/';
@@ -64,11 +67,14 @@ function image(value, required = false) {
   return result;
 }
 
-function blockData(value, publish) {
+function blockData(value, publish, academic) {
   return entries(value, 120).map(item => {
     const {type, text, url, alt} = record(item);
     switch (type) {
       case 'text':
+        return {type, text: field(text, 16000)};
+      case 'markdown':
+        requireValid(academic);
         return {type, text: field(text, 16000)};
       case 'heading':
         return {type, text: field(text, 180)};
@@ -76,6 +82,12 @@ function blockData(value, publish) {
         return {type, url: image(url, publish), alt: field(alt, 500), text: field(text, 500)};
       case 'link':
         return {type, url: link(url, publish), text: field(text, 300)};
+      case 'video': {
+        const value = field(url, 2048, publish);
+        const video = value && siteVideo.parse(value);
+        requireValid(!value || video);
+        return {type, url: video?.watch || '', text: field(text, 500), alt: field(alt, 300)};
+      }
       default:
         throw new ContentError('invalid', 400);
     }
@@ -111,7 +123,7 @@ function recipeText(data, required) {
   };
 }
 
-function normalizeData(kind, data, publish) {
+function normalizeData(kind, id, data, publish) {
   record(data);
   if (kind === 'recipe') {
     const base = recipeText(data, false);
@@ -154,9 +166,12 @@ function normalizeData(kind, data, publish) {
   if (kind === 'section') return {title, titleZh, order};
   const section = field(data.section, 100, publish);
   requireValid(!section || safeId.test(section));
+  const academic = academicPages.has(id);
+  requireValid(academic ? section === id : !academicPages.has(section));
   return {
     section, title, titleZh, cover: image(data.cover), coverAlt: field(data.coverAlt, 500),
-    blocks: blockData(data.blocks, publish), blocksZh: blockData(data.blocksZh, publish), order
+    blocks: blockData(data.blocks, publish, academic), blocksZh: blockData(data.blocksZh, publish, academic), order,
+    ...(id === 'academic-about' ? {address: field(data.address, 1000)} : {})
   };
 }
 
@@ -220,6 +235,7 @@ function avoidRecipeNameCollision(data, snapshot) {
 
 export async function writeOwnerContent(db, {id, kind, data, action}) {
   requireValid(typeof id === 'string' && safeId.test(id) && contentKinds.has(kind));
+  requireValid(kind === 'post' || !academicPages.has(id));
   const now = Date.now();
   if (action === 'unpublish' || action === 'discard') {
     const update = action === 'unpublish' ? 'draft = COALESCE(draft, live), live = NULL' : 'draft = NULL';
@@ -232,7 +248,7 @@ export async function writeOwnerContent(db, {id, kind, data, action}) {
 
   requireValid(action === 'draft' || action === 'publish');
   const publish = action === 'publish';
-  const normalized = normalizeData(kind, data, publish);
+  const normalized = normalizeData(kind, id, data, publish);
   const publishingRecipe = publish && kind === 'recipe';
   const assignments = publish ? 'draft = NULL, live = excluded.live' : 'draft = excluded.draft';
   const insert = db.prepare(

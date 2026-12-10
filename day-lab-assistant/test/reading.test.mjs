@@ -14,9 +14,10 @@ const library = {documents:[{path:'/research/', title:'Research', sections:[
   {heading:'Trials', anchor:'real-robot-tests', text:'The tactile gripper needed two trials to succeed.\nRead our newsletter.'}
 ]}], playlists:[playlist]};
 
-function visitor(t) {
+function visitor(t, published = []) {
   const env = {SITE_ORIGIN: origin, OWNER_GITHUB_ID:'1', SESSION_SECRET:'a'.repeat(32),
-    HIGHLAND_CHAT_URL:'https://upstream.example/chat', HIGHLAND_MODEL:'gpt-test', HIGHLAND_API_KEY:'fixture'};
+    HIGHLAND_CHAT_URL:'https://upstream.example/chat', HIGHLAND_MODEL:'gpt-test', HIGHLAND_API_KEY:'fixture',
+    DB: {prepare: () => ({all: async () => ({results: published})})}};
   const modelCalls = [];
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     if (String(url) === origin + '/assets/data/site-assistant.json') {
@@ -72,4 +73,17 @@ test('cross-site search cites a separate public page during an outage, and ignor
   const ref = JSON.parse(modelCalls[0].messages.at(-1).content).publishedSiteReference;
   assert.doesNotMatch(ref, /Focused song|Open playlist/);
   assert.equal((await ask('Who sings this song?',{pagePath:page,playlistId:'invalid id'})).status,400);
+});
+
+test('a published academic page replaces stale build-time context and points to its academic URL', async t => {
+  const {ask, modelCalls} = visitor(t, [{kind:'post', id:'academic-research', live:JSON.stringify({
+    section:'academic-research', title:'Research',
+    blocks:[{type:'heading',text:'Robot trials'}, {type:'text',text:'The tactile gripper completed three recorded trials.'}]
+  })}]);
+  const result = await ask('What tactile gripper trials are documented?', {pagePath:'/'});
+  assert.equal(result.status, 200);
+  assert.match(result.answer, /\/research\/\)/);
+  assert.match(result.answer, /three recorded trials/);
+  const reference = JSON.parse(modelCalls[0].messages.at(-1).content).publishedSiteReference;
+  assert.doesNotMatch(reference, /two trials|\/day-lab\/section/);
 });

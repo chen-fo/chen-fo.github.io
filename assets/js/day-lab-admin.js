@@ -2,11 +2,17 @@
   'use strict';
 
   const base = '/day-lab/admin/';
-  const kinds = {
-    post: ['Posts', '帖子'],
+  const areas = {
+    academic: ['Academic pages', '学术页面'],
+    post: ['Day Lab posts', 'Day Lab 帖子'],
     playlist: ['Playlists', '歌单'],
     section: ['Sections', '分栏']
   };
+  const academicPages = new Map([
+    ['academic-about', {label: ['About', '关于'], path: '/'}],
+    ['academic-research', {label: ['Research', '研究'], path: '/research/'}],
+    ['academic-publications', {label: ['Publications', '论文'], path: '/publications/'}]
+  ]);
   const newLabels = {
     post: ['New post', '新建帖子'],
     playlist: ['New playlist', '新建歌单'],
@@ -16,7 +22,9 @@
     text: ['Paragraph', '正文'],
     heading: ['Heading', '小标题'],
     image: ['Image', '图片'],
-    link: ['Link', '链接']
+    link: ['Link', '链接'],
+    video: ['Video', '视频'],
+    markdown: ['Formatted text', '格式文本']
   };
   const byId = name => document.getElementById('day-lab-admin-' + name);
   const tabs = byId('tabs');
@@ -34,7 +42,8 @@
 
   let account, ready, loaded, busy, dirty, current, message, messageError;
   let items = [];
-  let kind = 'post';
+  let academicDefaults = new Map();
+  let kind = new URLSearchParams(location.search).get('area') === 'day-lab' ? 'post' : 'academic';
   let previewVersion = 0;
   const previewUrls = new Set();
 
@@ -78,11 +87,16 @@
   function title(item) {
     const {data} = item;
     const other = item.kind === 'playlist' ? data.zh?.title : data.titleZh;
-    return (chinese() ? other || data.title : data.title || other) || text('Untitled', '无标题');
+    return (chinese() && !academicPages.has(item.id) ? other || data.title : data.title || other) || text('Untitled', '无标题');
   }
 
   function savedItem() {
     return current && items.find(item => item.kind === current.kind && item.id === current.id);
+  }
+
+  function academicEntries() {
+    return [...academicPages.keys()].map(id =>
+      items.find(item => item.kind === 'post' && item.id === id) || academicDefaults.get(id)).filter(Boolean);
   }
 
   function confirmLeave() {
@@ -240,16 +254,29 @@
       const row = sortableRow(blocks, index, tr(blockTypes[block.type]));
       if (block.type === 'heading') row.append(field(['Heading', '小标题'], block, 'text', {maxLength: 180}));
       if (block.type === 'text') row.append(field(['Paragraph', '正文'], block, 'text', {rows: 5, maxLength: 16000}));
+      if (block.type === 'markdown') row.append(
+        node('p', text('Use Markdown for headings, lists, emphasis and links.', '支持 Markdown 标题、列表、加粗、斜体和链接。'),
+          'admin-block-note muted'),
+        field(['Markdown', 'Markdown 正文'], block, 'text', {rows: 7, maxLength: 16000})
+      );
       if (block.type === 'link') row.append(columns(field(['Link label', '链接文字'], block, 'text', {maxLength: 300}),
         field(['Link address', '链接地址'], block, 'url', {maxLength: 1600})));
       if (block.type === 'image') row.append(
         imageField(block, 'url', ['Image address', '图片地址'], 'alt', ['Image description', '图片替代文字']),
         field(['Visible caption', '图片下方说明'], block, 'text', {maxLength: 500})
       );
+      if (block.type === 'video') row.append(
+        field(['Video page URL', '视频页面链接'], block, 'url', {maxLength: 1600}),
+        node('p', text('Paste a YouTube video link or a full Bilibili video page URL.', '粘贴 YouTube 视频链接或哔哩哔哩完整视频页链接。'),
+          'admin-block-note muted'),
+        columns(field(['Video title', '视频标题'], block, 'alt', {maxLength: 300}),
+          field(['Visible caption', '视频下方说明'], block, 'text', {maxLength: 500}))
+      );
       panel.append(row);
     });
     const actions = node('div', null, 'admin-actions');
     for (const [type, label] of Object.entries(blockTypes)) {
+      if (type === 'markdown' && kind !== 'academic') continue;
       const add = button('+ ' + tr(label), () => {
         blocks.push({type});
         changed();
@@ -266,6 +293,19 @@
   }
 
   function postFields(data) {
+    if (kind === 'academic') {
+      const page = academicPages.get(current.id);
+      const link = node('a', text('View public page', '查看公开页面'), 'admin-page-link');
+      link.href = page.path;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const fields = [link, field(['Page heading', '页面标题'], data, 'title', {maxLength: 180})];
+      if (current.id === 'academic-about') {
+        fields.push(field(['Campus address', '校区地址'], data, 'address', {rows: 3, maxLength: 1000}));
+      }
+      fields.push(postBlocks(data, 'blocks', ['Page content', '页面正文']));
+      return fields;
+    }
     const sectionChoices = items.filter(item => item.kind === 'section')
       .sort((a, b) => (a.data.order || 0) - (b.data.order || 0))
       .map(item => [item.id, title(item)]);
@@ -316,37 +356,51 @@
   }
 
   function renderLibrary() {
-    const create = button(tr(newLabels[kind]), newItem, 'btn primary');
-    create.disabled = Boolean(busy);
+    const academic = kind === 'academic';
+    const entries = academic ? academicEntries() : items.filter(item => item.kind === kind && !academicPages.has(item.id))
+      .sort((a, b) => (a.data.order || 0) - (b.data.order || 0));
+    library.replaceChildren();
+    if (!academic) {
+      const create = button(tr(newLabels[kind]), newItem, 'btn primary');
+      create.disabled = Boolean(busy);
+      library.append(create);
+    }
     const list = node('ul', null, 'admin-list');
-    const entries = items.filter(item => item.kind === kind).sort((a, b) => (a.data.order || 0) - (b.data.order || 0));
     for (const item of entries) {
       const row = node('li');
-      const control = button(title(item), () => select(item), 'btn admin-item');
+      const name = academic ? tr(academicPages.get(item.id).label) : title(item);
+      const control = button(name, () => select(item), 'btn admin-item');
       const state = item.published
         ? item.hasDraft ? text('Published · draft changes', '已发布 · 有草稿修改') : text('Published', '已发布')
-        : text('Draft', '草稿');
+        : item.hasDraft || !academic ? text('Draft', '草稿') : text('Original page', '原有页面');
       control.append(node('small', state));
       control.setAttribute('aria-pressed', String(current?.id === item.id));
       control.disabled = Boolean(busy);
       row.append(control);
       list.append(row);
     }
-    library.replaceChildren(create, entries.length ? list : node('p', text('Nothing here yet.', '暂时没有内容。'), 'muted'));
+    if (entries.length) library.append(list);
+    else if (!academic) library.append(node('p', text('Nothing here yet.', '暂时没有内容。'), 'muted'));
+    if (academic && entries.length < academicPages.size) {
+      library.append(node('p', text('Some original pages could not be loaded. Reload this page to try again.',
+        '部分原有页面未能加载，请刷新后重试。'), 'muted'));
+    }
   }
 
   function renderEditor() {
     if (!current) {
-      editor.replaceChildren(node('p', text('Open an item or create a new one.', '打开一条内容，或新建一条。'), 'muted'));
+      const hint = kind === 'academic' ? text('Choose a page to edit.', '选择要编辑的页面。')
+        : text('Open an item or create a new one.', '打开一条内容，或新建一条。');
+      editor.replaceChildren(node('p', hint, 'muted'));
       return;
     }
-    const {data, kind} = current;
+    const {data, kind: contentKind} = current;
     const existing = savedItem();
     const fields = node('fieldset');
     fields.disabled = Boolean(busy);
-    if (kind === 'post') fields.append(...postFields(data));
-    if (kind === 'playlist') fields.append(...playlistFields(data));
-    if (kind === 'section') fields.append(titleFields(data), orderField(data));
+    if (contentKind === 'post') fields.append(...postFields(data));
+    if (contentKind === 'playlist') fields.append(...playlistFields(data));
+    if (contentKind === 'section') fields.append(titleFields(data), orderField(data));
 
     const actions = node('div', null, 'admin-actions admin-form-actions');
     actions.append(
@@ -355,17 +409,19 @@
       button(text('Publish', '发布'), () => save('publish'), 'btn primary')
     );
     if (existing?.published) {
-      actions.append(button(text('Unpublish', '下架'), () => save('unpublish'), 'btn admin-danger'));
+      const label = kind === 'academic' ? text('Restore original page', '恢复原有页面') : text('Unpublish', '下架');
+      actions.append(button(label, () => save('unpublish'), 'btn admin-danger'));
     }
     if (existing?.hasDraft) {
       actions.append(button(text('Discard draft', '丢弃草稿'), () => save('discard'), 'btn admin-danger'));
     }
     fields.append(actions);
-    editor.replaceChildren(node('h3', existing ? title(current) : tr(newLabels[kind])), fields);
+    editor.replaceChildren(node('h3', kind === 'academic' || existing ? title(current) : tr(newLabels[kind])), fields);
   }
 
   function render() {
-    byId('title').textContent = text('Manage Day Lab', '内容管理');
+    byId('title').textContent = text('Site management', '网站管理');
+    tabs.setAttribute('aria-label', text('Content areas', '内容分区'));
     byId('recipes').textContent = text('Manage recipes', '管理配方');
     byId('preview-title').textContent = text('Preview', '预览');
     byId('close-preview').textContent = text('Close', '关闭');
@@ -376,8 +432,10 @@
     workspace.hidden = !shown;
     signIn.hidden = !(ready && account && !account.viewer);
     if (shown) {
-      tabs.replaceChildren(...Object.entries(kinds).map(([key, label]) => {
-        const tab = button(tr(label), () => select(null, key));
+      tabs.replaceChildren(...Object.entries(areas).map(([key, label]) => {
+        const tab = button(tr(label), () => {
+          if (key !== kind) select(key === 'academic' ? academicEntries()[0] : null, key);
+        });
         tab.setAttribute('aria-pressed', String(key === kind));
         tab.disabled = Boolean(busy);
         return tab;
@@ -419,11 +477,25 @@
     if (!current || busy || !account?.viewer?.owner) return;
     if ((action === 'draft' || action === 'publish') && !editor.reportValidity()) return;
     if ((action === 'unpublish' || action === 'discard') && !confirmLeave()) return;
-    if (action === 'unpublish' && !window.confirm(text('Unpublish this item?', '要下架这条内容吗？'))) return;
+    if (action === 'unpublish') {
+      const prompt = kind === 'academic' ? text('Restore the original public page?', '要恢复原有公开页面吗？')
+        : text('Unpublish this item?', '要下架这条内容吗？');
+      if (!window.confirm(prompt)) return;
+    }
     if (action === 'discard' && !window.confirm(text('Discard this draft?', '要丢弃这份草稿吗？'))) return;
     const item = current;
-    const {id, kind} = item;
+    const {id, kind: contentKind} = item;
+    const academic = academicPages.has(id);
     const data = prepared();
+    if (contentKind === 'post' && (action === 'draft' || action === 'publish')) {
+      const invalidVideo = [...data.blocks, ...data.blocksZh].some(block => block.type === 'video' &&
+        (action === 'publish' || block.url?.trim()) && !window.siteVideo?.parse(block.url?.trim()));
+      if (invalidVideo) {
+        setStatus(['Use a YouTube video link or a full Bilibili video page URL.',
+          '请填写 YouTube 视频链接或哔哩哔哩完整视频页链接。'], true);
+        return;
+      }
+    }
     if (action === 'publish' && !(data.title?.trim() || data.titleZh?.trim() || data.zh?.title?.trim())) {
       setStatus(['Enter a title in at least one language.', '请至少填写一种语言的标题。'], true);
       editor.querySelector('input')?.focus();
@@ -432,17 +504,18 @@
     lock(true);
     setStatus(['Saving…', '正在保存…']);
     try {
-      const result = await account.request(base + 'content', {method: 'PUT', body: {id, kind, data, action}});
+      const result = await account.request(base + 'content', {method: 'PUT', body: {id, kind: contentKind, data, action}});
       if (item !== current || !account.viewer?.owner) return;
       if (!Object.hasOwn(result, 'item')) throw new Error('unavailable');
-      items = items.filter(row => row.id !== id || row.kind !== kind);
+      items = items.filter(row => row.id !== id || row.kind !== contentKind);
       if (result.item) items.push(result.item);
       dirty = false;
-      current = result.item ? structuredClone(result.item) : null;
+      current = structuredClone(result.item || academicDefaults.get(id) || null);
       const labels = {
         draft: ['Draft saved.', '草稿已保存。'],
-        publish: ['Published to Day Lab.', '已发布到生活实验室。'],
-        unpublish: ['Unpublished. The draft is still available here.', '已下架。你仍可在这里修改草稿。'],
+        publish: academic ? ['Academic page published.', '学术页面已发布。'] : ['Published to Day Lab.', '已发布到生活实验室。'],
+        unpublish: academic ? ['The original page is visible again. Your draft is saved.', '原有页面已恢复展示。你的草稿已保留。']
+          : ['Unpublished. The draft is still available here.', '已下架。你仍可在这里修改草稿。'],
         discard: ['Draft discarded.', '草稿已丢弃。']
       };
       setStatus(labels[action]);
@@ -498,13 +571,23 @@
     const data = prepared();
     preview.replaceChildren(node('h3', title(current)));
     addPreviewImage(preview, data.cover, data.coverAlt);
+    if (current.id === 'academic-about' && data.address?.trim()) preview.append(node('p', data.address));
     if (current.kind === 'post') {
-      const preferred = chinese() ? data.blocksZh : data.blocks;
-      const blocks = preferred.length ? preferred : chinese() ? data.blocks : data.blocksZh;
+      const preferred = chinese() && !academicPages.has(current.id) ? data.blocksZh : data.blocks;
+      const blocks = preferred.length ? preferred : preferred === data.blocks ? data.blocksZh : data.blocks;
+      const anchors = new Set();
       for (const block of blocks) {
         if (block.type === 'text') preview.append(node('p', block.text));
         if (block.type === 'heading') preview.append(node('h4', block.text));
         if (block.type === 'image') addPreviewImage(preview, block.url, block.alt, block.text);
+        if (block.type === 'markdown') {
+          const content = window.siteAcademic?.renderBlock(block, workerUrl, anchors);
+          preview.append(content || node('p', block.text));
+        }
+        if (block.type === 'video') {
+          const content = window.siteVideo?.render(block, {language: chinese() ? 'zh-CN' : 'en'});
+          preview.append(content || node('p', text('Enter a supported video link to preview it.', '填写受支持的视频链接后可预览。'), 'muted'));
+        }
         if (block.type === 'link') {
           const url = safeUrl(block.url);
           if (!url) continue;
@@ -545,6 +628,20 @@
     event.returnValue = '';
   });
 
+  async function loadAcademicDefaults() {
+    try {
+      const url = document.getElementById('content-manager').dataset.academicUrl;
+      if (!url) return new Map();
+      const response = await fetch(url, {signal: AbortSignal.timeout(6000)});
+      if (!response.ok) return new Map();
+      const defaults = await response.json();
+      return new Map(defaults.filter(item => academicPages.has(item.id) && item.kind === 'post' &&
+        item.data?.section === item.id).map(item => [item.id, item]));
+    } catch {
+      return new Map();
+    }
+  }
+
   async function updateAccount() {
     if (!ready) return;
     if (!account.viewer?.owner) {
@@ -552,6 +649,7 @@
       current = null;
       dirty = false;
       items = [];
+      academicDefaults.clear();
       if (dialog.open) dialog.close();
       if (account.viewer) setStatus(errorLabel({message: 'forbidden'}), true);
       else setStatus(['Sign in with the site owner’s GitHub account.', '请用站主的 GitHub 账号登录。']);
@@ -560,12 +658,14 @@
     }
     if (loaded || busy) return;
     lock(true);
-    setStatus(['Loading Day Lab…', '正在加载生活实验室…']);
+    setStatus(['Loading site content…', '正在加载网站内容…']);
     try {
-      const result = await account.request(base + 'content');
+      const [result, defaults] = await Promise.all([account.request(base + 'content'), loadAcademicDefaults()]);
       if (!account.viewer?.owner) return;
       if (!Array.isArray(result.items)) throw new Error('unavailable');
       items = result.items;
+      academicDefaults = defaults;
+      if (kind === 'academic') current = structuredClone(academicEntries()[0] || null);
       loaded = true;
       setStatus(null);
       render();

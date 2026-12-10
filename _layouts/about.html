@@ -5,7 +5,7 @@ layout: default
 <!-- about.html -->
       <div class="post">
         <header class="post-header">
-          <h1 class="post-title">
+          <h1 class="post-title"{% if page.academic_page %} data-academic-title{% endif %}>
            {% if site.title == "blank" -%}<span class="font-weight-bold">{{ site.first_name }}</span> {{ site.middle_name }} {{ site.last_name }}{%- else -%}{{ site.title }}{%- endif %}
           </h1>
           {% if page.subtitle %}<p class="desc">{{ page.subtitle }}</p>{% endif %}
@@ -29,7 +29,7 @@ layout: default
               alt=page.profile.image -%}
             {% endif -%}
             {%- if page.profile.address %}
-            <div class="address">
+            <div class="address"{% if page.academic_page %} data-academic-address{% endif %}>
               {{ page.profile.address }}
             </div>
             {%- endif %}

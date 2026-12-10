@@ -19,6 +19,9 @@
     <!-- Content -->
     <div class="container mt-5">
       {{ content }}
+      {% if page.url == '/' or page.url == '/research/' or page.url == '/publications/' %}
+        <p class="small mt-4" data-site-management hidden><a href="{{ '/manage/' | relative_url }}">Manage site</a></p>
+      {% endif %}
     </div>
 
     <!-- Footer -->
