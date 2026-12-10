@@ -4,11 +4,11 @@
   const byId = id => document.getElementById(id);
   const locale = window.dayLabLocale;
   const t = key => locale.text(key);
-  const catalog = JSON.parse(byId('lab-catalog').textContent);
-  const publicIds = new Set(catalog.map(project => project.id));
+  let catalog = JSON.parse(byId('lab-catalog').textContent);
   const linkedRecipe = new URL(location.href).searchParams.get('recipe');
+  let awaitingLinkedRecipe = Boolean(linkedRecipe && !catalog.some(project => project.id === linkedRecipe));
   let filter = null;
-  let selectedId = publicIds.has(linkedRecipe) ? linkedRecipe : null;
+  let selectedId = linkedRecipe;
   let noticeTimer;
   let noticeKey = '';
 
@@ -75,6 +75,7 @@
     const tiles = byId('tiles');
     tiles.replaceChildren(...visible.map(project => {
       const item = button('', () => {
+        awaitingLinkedRecipe = false;
         selectedId = project.id;
         render();
         const detail = byId('detail');
@@ -100,7 +101,7 @@
     }
     const projectId = selectedId;
     const url = new URL(location.href);
-    if (url.searchParams.get('recipe') !== projectId && /^https?:$/.test(url.protocol)) {
+    if (!awaitingLinkedRecipe && url.searchParams.get('recipe') !== projectId && /^https?:$/.test(url.protocol)) {
       if (projectId) url.searchParams.set('recipe', projectId);
       else url.searchParams.delete('recipe');
       history.replaceState(history.state, '', url);
@@ -161,8 +162,9 @@
   });
   document.addEventListener('day-lab:open-recipe', event => {
     const id = event.detail?.projectId;
-    if (!publicIds.has(id)) return;
     const project = catalog.find(item => item.id === id);
+    if (!project) return;
+    awaitingLinkedRecipe = false;
     if (filter !== null && filter !== project.kind) filter = null;
     const search = byId('search');
     if (!matchesQuery(project, search.value.trim().toLowerCase())) search.value = '';
@@ -172,6 +174,34 @@
     detail.focus({ preventScroll: true });
     detail.scrollIntoView({ block: 'start' });
   });
+  function updateCatalog(recipes) {
+    catalog = recipes;
+    document.dispatchEvent(new CustomEvent('day-lab:catalog', {detail: {recipes}}));
+    render();
+  }
+
+  document.addEventListener('day-lab:recipe-published', ({detail: recipe}) => {
+    if (!recipe?.id) return;
+    awaitingLinkedRecipe = false;
+    selectedId = recipe.id;
+    filter = null;
+    byId('search').value = '';
+    const updated = catalog.some(item => item.id === recipe.id)
+      ? catalog.map(item => item.id === recipe.id ? recipe : item)
+      : [...catalog, recipe];
+    updateCatalog(updated);
+    notify('Recipe published.');
+  });
+
   byId('search').addEventListener('input', render);
   render();
+  window.dayLabPublishedContent?.then(content => {
+    if (awaitingLinkedRecipe) selectedId = linkedRecipe;
+    awaitingLinkedRecipe = false;
+    if (content) {
+      updateCatalog(content.items.filter(item => item.kind === 'recipe').map(item => ({...item.data, id: item.id})));
+    } else {
+      render();
+    }
+  });
 })();

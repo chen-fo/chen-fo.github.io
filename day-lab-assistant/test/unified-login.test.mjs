@@ -50,6 +50,7 @@ function d1(t) {
     prepare(sql) {
       const statement = database.prepare(sql);
       return {
+        all: async () => ({results: statement.all()}),
         bind(...values) {
           const parameters = sql.includes('?1')
             ? [Object.fromEntries(values.map((value, index) => ['?' + (index + 1), value]))]
@@ -103,12 +104,13 @@ function fixture(t, {settings, github, model}) {
     assert.fail('Unexpected request: ' + url.href);
   });
 
-  function request(path, {token, data, siteOrigin = origin, method = data ? 'POST' : 'GET'} = {}) {
-    const headers = new Headers({Origin: siteOrigin});
+  function request(path, {token, data, siteOrigin = origin, method = data ? 'POST' : 'GET', body, mime} = {}) {
+    const headers = new Headers(siteOrigin ? {Origin: siteOrigin} : {});
     if (token) headers.set('Authorization', 'Bearer ' + token);
     if (data) headers.set('Content-Type', 'application/json');
+    if (mime) headers.set('Content-Type', mime);
     return worker.fetch(new Request(workerOrigin + path, {
-      method, headers, body: data ? JSON.stringify(data) : undefined
+      method, headers, body: data ? JSON.stringify(data) : body
     }), env);
   }
 
@@ -136,7 +138,7 @@ function fixture(t, {settings, github, model}) {
     const session = await result.json();
     assert.equal(result.status, 200, JSON.stringify(session));
     assert.equal(session.viewer.login, loggedInUser.login);
-    assert.equal(session.viewer.owner, false);
+    assert.equal(session.viewer.owner, String(loggedInUser.id) === env.OWNER_GITHUB_ID);
     assert.ok(!JSON.stringify(session).includes(userToken));
     assert.ok(!Buffer.from(session.token.split('.')[0], 'base64url').toString().includes(userToken));
     const replay = await request('/auth/exchange', {data: {code, verifier}});
@@ -459,4 +461,99 @@ test('caller-selected repositories and discussion IDs cannot choose the comment 
   } else {
     assert.equal(mutations.length, 0);
   }
+});
+
+test('Day Lab publishing uses the signed owner identity and keeps draft changes private', async t => {
+  const {login, request, env} = fixture(t, {settings: {...appSettings, OWNER_GITHUB_ID: '42'}});
+  const {session: {token}} = await login();
+  const admin = '/day-lab/admin/content';
+  const publicPath = '/day-lab/content';
+  const {headers} = await request(admin, {method: 'OPTIONS'});
+  assert.match(headers.get('access-control-allow-methods'), /\bPUT\b/);
+  const change = (action, title, signed = token) => request(admin, {
+    token: signed, method: 'PUT',
+    data: {id: 'walking-notes', kind: 'post', action, data: {
+      section: 'places', title, blocks: [{type: 'text', text: 'A walk by the river.'}]
+    }}
+  });
+  assert.equal((await request(admin)).status, 401);
+  assert.equal((await change('publish', 'Forbidden', '')).status, 401);
+  env.OWNER_GITHUB_ID = '1';
+  assert.equal((await request(admin, {token})).status, 403);
+  assert.equal((await change('publish', 'Forbidden')).status, 403);
+  env.OWNER_GITHUB_ID = '42';
+  const published = async () => (await (await request(publicPath, {siteOrigin: null})).json()).items;
+  assert.equal((await change('draft', 'First draft')).status, 200);
+  assert.deepEqual(await published(), []);
+  const [draft] = (await (await request(admin, {token})).json()).items;
+  assert.equal(draft.data.title, 'First draft');
+  assert.equal(draft.hasDraft, true);
+  assert.equal((await change('publish', 'River walk')).status, 200);
+  assert.equal((await change('draft', 'New title')).status, 200);
+  assert.equal((await published())[0].data.title, 'River walk');
+  const reverted = (await (await change('discard')).json()).item;
+  assert.equal(reverted.data.title, 'River walk');
+  assert.equal(reverted.hasDraft, false);
+  const unpublished = (await (await change('unpublish')).json()).item;
+  assert.equal(unpublished.data.title, 'River walk');
+  assert.equal(unpublished.published, false);
+  assert.deepEqual(await published(), []);
+  assert.deepEqual(await (await change('discard')).json(), {item: null});
+});
+
+test('uploaded photos require the owner to upload or preview and are public only when used as published images', async t => {
+  const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
+  const {session: {token}} = await login();
+  const body = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+  const image = '/day-lab/admin/image';
+  assert.equal((await request(image, {method: 'POST', mime: 'image/gif', body})).status, 401);
+  assert.equal((await request(image, {token, method: 'POST', mime: 'image/gif', body: 'Not an image'})).status, 415);
+  assert.equal((await request(image, {token, method: 'POST', mime: 'image/svg+xml', body: '<svg />'})).status, 415);
+  const upload = await request(image, {token, method: 'POST', mime: 'image/gif', body});
+  assert.equal(upload.status, 201);
+  const {url} = await upload.json();
+  const preview = url.replace('/day-lab/image/', '/day-lab/admin/image/');
+  assert.equal((await request(url, {siteOrigin: null})).status, 404);
+  assert.equal((await request(preview)).status, 401);
+  assert.deepEqual(Buffer.from(await (await request(preview, {token})).arrayBuffer()), body);
+
+  const save = (action, block) => request('/day-lab/admin/content', {
+    token, method: 'PUT',
+    data: {id: 'photo-note', kind: 'post', action, data: {
+      section: 'places', titleZh: '散步', blocksZh: [block]
+    }}
+  });
+  assert.equal((await save('publish', {type: 'text', text: url})).status, 200);
+  assert.equal((await request(url, {siteOrigin: null})).status, 404);
+  assert.equal((await save('draft', {type: 'image', url, alt: 'A photo'})).status, 200);
+  assert.equal((await request(url, {siteOrigin: null})).status, 404);
+  assert.equal((await save('publish', {type: 'image', url, alt: 'A photo'})).status, 200);
+  const published = await request(url, {siteOrigin: null});
+  assert.equal(published.status, 200);
+  assert.equal(published.headers.get('content-type'), 'image/gif');
+  assert.deepEqual(Buffer.from(await published.arrayBuffer()), body);
+  assert.equal((await save('unpublish')).status, 200);
+  assert.equal((await request(url, {siteOrigin: null})).status, 404);
+});
+
+test('published recipes add a duplicate-name suffix and reject a second adoption', async t => {
+  const {login, request} = fixture(t, {settings: {OWNER_GITHUB_ID: '42'}});
+  const {session: {token}} = await login();
+  const recipe = (id, commentId) => request('/day-lab/admin/content', {
+    token, method: 'PUT', data: {
+      id, kind: 'recipe', action: 'publish', data: {
+        name: 'Coffee', kind: 'Coffee', emoji: '☕', ingredients: [['Coffee', '15 g']], steps: 'Brew.',
+        source: {commentId}
+      }
+    }
+  });
+  assert.equal((await recipe('recipe-one', 'DC_first')).status, 200);
+  const second = await recipe('recipe-two', 'DC_second');
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).item.data.name, 'Coffee (2)');
+  assert.equal((await recipe('recipe-three', 'DC_first')).status, 409);
+  const concurrent = await Promise.all([recipe('recipe-four', 'DC_four'), recipe('recipe-five', 'DC_five')]);
+  assert.ok(concurrent.every(response => response.status === 200));
+  const names = await Promise.all(concurrent.map(async response => (await response.json()).item.data.name));
+  assert.deepEqual(names.sort(), ['Coffee (3)', 'Coffee (4)']);
 });

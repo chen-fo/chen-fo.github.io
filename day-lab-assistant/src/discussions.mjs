@@ -94,8 +94,16 @@ async function publicJSON(url, maxBytes) {
   }
 }
 
-async function knownRecipe(projectId) {
+async function knownRecipe(env, projectId) {
   if (typeof projectId !== 'string' || !projectPattern.test(projectId)) throw invalid();
+  const published = await env.DB.prepare(`SELECT
+    EXISTS(SELECT 1 FROM day_lab_content) AS initialized,
+    EXISTS(SELECT 1 FROM day_lab_content WHERE kind = 'recipe' AND id = ? AND live IS NOT NULL) AS known`)
+    .bind(projectId).first().catch(() => null);
+  if (published?.initialized) {
+    if (!published.known) throw missing();
+    return;
+  }
   if (!cachedRecipes || cachedRecipes.expires < Date.now()) {
     const data = await publicJSON(catalogURL, 1024 * 1024);
     if (!Array.isArray(data?.recipes)) throw unavailable();
@@ -266,7 +274,7 @@ export async function discussionReaction(env, userToken, projectId, liked) {
   if (liked !== undefined && typeof liked !== 'boolean') throw invalid();
   if (!userToken && liked !== undefined) throw new DiscussionError('unauthorized', 401);
   const order = ++reactionOrder;
-  await knownRecipe(projectId);
+  await knownRecipe(env, projectId);
   const title = projectTitle(projectId);
   if (!userToken) return publicReaction(env, projectId, title, order);
   const thread = liked === true ? await ensureDiscussion(env, userToken, title) : await findDiscussion(userToken, title);

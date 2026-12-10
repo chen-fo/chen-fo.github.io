@@ -1,6 +1,9 @@
 import {loadSiteContext} from './site-context.mjs';
 import {sourceExcerpts} from './site-library.mjs';
 import {DiscussionError, discussionReaction, postDiscussionComment} from './discussions.mjs';
+import {
+  ContentError, readContentImage, readOwnerContent, readPublishedContent, uploadContentImage, writeOwnerContent
+} from './content.mjs';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {fatal: true});
@@ -525,12 +528,18 @@ async function handle(request, env) {
   const settings = config(env);
   if (request.method === 'GET' && url.pathname === '/auth/github') return beginLogin(url, env, settings);
   if (request.method === 'GET' && url.pathname === '/auth/github/callback') return endLogin(url, env, settings);
-  if (request.headers.get('origin') !== settings.origin) return new Response(null, {status: 403, headers});
 
   try {
+    if (request.method === 'GET' && url.pathname === '/day-lab/content') {
+      return json(settings.origin, await readPublishedContent(env.DB));
+    }
+    const publicImage = url.pathname.match(/^\/day-lab\/image\/([^/]+)$/);
+    if (request.method === 'GET' && publicImage) return await dayLabImage(env, settings.origin, publicImage[1], false);
+    if (request.headers.get('origin') !== settings.origin) return new Response(null, {status: 403, headers});
+
     if (request.method === 'OPTIONS') return new Response(null, {status: 204, headers: {
       ...headers, 'Access-Control-Allow-Origin': settings.origin, Vary: 'Origin',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS', 'Access-Control-Allow-Headers': 'Authorization, Content-Type',
       'Access-Control-Max-Age': '600'
     }});
     if (request.method === 'POST' && url.pathname === '/auth/exchange') return await exchange(request, env, settings);
@@ -548,14 +557,46 @@ async function handle(request, env) {
     if (request.method === 'POST' && url.pathname === '/chat') {
       return await chat(request, env, settings.origin);
     }
+    if (url.pathname.startsWith('/day-lab/admin/')) {
+      return await manageDayLab(request, url.pathname, env, settings);
+    }
     if (url.pathname === '/day-lab/comment' || url.pathname === '/day-lab/reaction') {
       return await dayLabOperation(request, url, env, settings);
     }
     return json(settings.origin, {error: 'invalid'}, 404);
   } catch (error) {
-    if (error instanceof RequestError) return json(settings.origin, {error: error.message}, error.status);
+    if (error instanceof RequestError || error instanceof ContentError) {
+      return json(settings.origin, {error: error.message}, error.status);
+    }
     return json(settings.origin, {error: 'unavailable'}, 503);
   }
+}
+
+async function dayLabImage(env, origin, key, owner) {
+  const {body, mime, size} = await readContentImage(env, key, owner);
+  return new Response(body, {headers: {
+    ...headers, 'Access-Control-Allow-Origin': origin, Vary: 'Origin',
+    'Content-Type': mime, 'Content-Length': String(size),
+    'Content-Security-Policy': "default-src 'none'; sandbox"
+  }});
+}
+
+async function manageDayLab(request, path, env, settings) {
+  const {identity} = await authenticated(request, env, settings);
+  if (identity.id !== settings.owner) throw new ContentError('forbidden', 403);
+  if (path === '/day-lab/admin/content' && request.method === 'GET') {
+    return json(settings.origin, await readOwnerContent(env.DB));
+  }
+  if (path === '/day-lab/admin/content' && request.method === 'PUT') {
+    const change = await bodyJson(request, 192 * 1024);
+    return json(settings.origin, await writeOwnerContent(env.DB, change));
+  }
+  if (path === '/day-lab/admin/image' && request.method === 'POST') {
+    return json(settings.origin, await uploadContentImage(request, env), 201);
+  }
+  const image = path.match(/^\/day-lab\/admin\/image\/([^/]+)$/);
+  if (image && request.method === 'GET') return dayLabImage(env, settings.origin, image[1], true);
+  throw new ContentError('not_found', 404);
 }
 
 export default {

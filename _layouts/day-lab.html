@@ -8,10 +8,12 @@
     <title>{{ page.title | escape }} | Day Lab | {{ site.first_name }} {{ site.last_name }}</title>
     <link rel="canonical" href="{{ page.url | absolute_url }}">
     <link rel="stylesheet" href="{{ '/assets/css/day-lab.css' | relative_url }}?v={{ site.time | date: '%s' }}">
+    <link rel="stylesheet" href="{{ '/assets/css/day-lab-content.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     {% if page.permalink == '/day-lab/' %}
       <link rel="stylesheet" href="{{ '/assets/css/day-lab-community.css' | relative_url }}?v={{ site.time | date: '%s' }}">
     {% endif %}
     <script src="{{ '/assets/js/day-lab-locale.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+    <script src="{{ '/assets/js/day-lab-content.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
     <noscript><style>.requires-js { display: none !important; }</style></noscript>
   </head>
   <body>
@@ -28,13 +30,23 @@
 
     <main>
       <h1><span aria-hidden="true">🧪</span> <span data-i18n>Day Lab</span></h1>
-      <nav class="section-nav" aria-label="Day Lab sections" data-i18n-aria-label>
+      <nav class="section-nav" aria-label="Day Lab sections" data-i18n-aria-label
+           data-day-lab-nav data-content-api="{{ site.site_assistant_api | escape }}"
+           data-custom-section="{{ '/day-lab/section/' | relative_url }}">
         {% assign sections = site.pages | where_exp: 'p', 'p.day_lab_order' | sort: 'day_lab_order' %}
         {% for section in sections %}
-          <a href="{{ section.url | relative_url }}"{% if section.url == page.url %} aria-current="page"{% endif %} data-i18n>{{ section.title | escape }}</a>
+          {% assign section_id = section.url | remove_first: '/day-lab/' | remove: '/' | default: 'recipes' %}
+          <a href="{{ section.url | relative_url }}" data-section-id="{{ section_id | escape }}" data-section-title="{{ section.title | escape }}"{% if section.url == page.url %} aria-current="page"{% endif %} data-i18n>{{ section.title | escape }}</a>
         {% endfor %}
       </nav>
       {{ content }}
+      {% unless page.url == '/day-lab/manage/' %}
+        <footer class="day-lab-footer">
+          <a href="{{ '/day-lab/manage/' | relative_url }}" class="day-lab-bilingual">
+            <span lang="en">Content management</span><span lang="zh-CN">内容管理</span>
+          </a>
+        </footer>
+      {% endunless %}
     </main>
   </body>
 </html>

@@ -30,6 +30,7 @@ REVIEW_TITLE = re.compile(r'Day Lab review \[' + PROJECT + r'\]')
 THREAD_TITLE = re.compile(r'Day Lab recipe \[' + PROJECT + r'\]')
 REPLIES_TITLE = re.compile(r'Day Lab replies \[([A-Za-z0-9_+/=-]{1,128})\]')
 COMMUNITY_TITLE = 'Day Lab community'
+PUBLISHED_CONTENT = 'https://site-assistant.day-lab-assistant.workers.dev/day-lab/content'
 
 
 def unpack_body(body):
@@ -172,11 +173,12 @@ def apply_decision(issue, command, catalog, attachments):
     return True
 
 
-def project(snapshot, catalog, applied):
+def project(snapshot, catalog, applied, published_catalog=None):
     """Reconcile an authoritative GitHub snapshot. A receipt makes each owner decision final."""
     owner_id, issues, discussions = snapshot
-    known = {p['id'] for p in catalog}
-    kinds = PUBLIC_KINDS | {p['kind'] for p in catalog}
+    active_catalog = catalog if published_catalog is None else published_catalog
+    known = {p['id'] for p in active_catalog}
+    kinds = PUBLIC_KINDS | {p['kind'] for p in active_catalog}
     threads = {}
     community = {'number': None, 'url': None, 'likes': 0, 'comments': [], 'replyCounts': {}}
     by_parent = defaultdict(list)
@@ -377,6 +379,18 @@ def json_bytes(value):
     return (json.dumps(value, ensure_ascii=False, indent=2) + '\n').encode()
 
 
+def published_recipes(catalog):
+    try:
+        with urlopen(PUBLISHED_CONTENT, timeout=12) as response:
+            payload = json.load(response)
+        items = payload['items']
+        if isinstance(items, list) and items:
+            return [dict(item['data'], id=item['id']) for item in items if item.get('kind') == 'recipe']
+    except (URLError, TimeoutError, ValueError, KeyError, TypeError):
+        pass
+    return catalog
+
+
 def run_sync():
     repo = os.environ['GITHUB_REPOSITORY']
     base = '/repos/' + repo
@@ -386,7 +400,8 @@ def run_sync():
     ledger = json.loads(RECEIPTS.read_bytes()) if RECEIPTS.exists() else {'applied': [], 'catalogVersion': None}
     old_receipts = set(ledger['applied'])
     receipts = old_receipts.copy()
-    feed = project(read_snapshot(repo, catalog), catalog, receipts)
+    active_catalog = published_recipes(catalog)
+    feed = project(read_snapshot(repo, active_catalog), catalog, receipts, active_catalog)
     changed = catalog != catalog_before
     if changed:
         CATALOG.write_bytes(json_bytes(catalog))

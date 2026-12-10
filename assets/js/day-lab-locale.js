@@ -35,6 +35,7 @@
     'Notes': '备注',
     'Cancel': '取消',
     'Copy project': '复制项目',
+    'Recipe published.': '配方已发布。',
     'Like this recipe': '给这个配方点赞',
     'Open recipe reactions': '打开配方点赞页',
     'Sign in with GitHub': '用 GitHub 登录',

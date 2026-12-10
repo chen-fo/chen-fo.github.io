@@ -4,7 +4,8 @@
   const byId = id => document.getElementById(id);
   const panel = byId('day-lab-community');
   const unifiedAuth = panel.hasAttribute('data-unified-auth');
-  const catalog = JSON.parse(byId('lab-catalog').textContent);
+  let catalog = JSON.parse(byId('lab-catalog').textContent);
+  let catalogReady = !unifiedAuth;
   const locale = window.dayLabLocale;
   const repository = 'https://github.com/' + panel.dataset.repo;
   const repoPath = new URL(repository).pathname;
@@ -38,10 +39,11 @@
   let legacyViewer = '';
   let editing = null;
   let editingLanguage = null;
+  let savingRecipe = false;
   const owner = panel.dataset.repo.split('/')[0];
-  const isManaging = () => unifiedAuth
+  const isManaging = () => catalogReady && (unifiedAuth
     ? window.siteAccount?.viewer?.owner === true
-    : legacyViewer === owner.toLowerCase();
+    : legacyViewer === owner.toLowerCase());
 
   const label = (english, chinese) => locale.language === 'zh-CN' ? chinese : english;
 
@@ -433,8 +435,8 @@
     }));
     byId('catalog-editor-title').textContent = record ? label('Edit this recipe', '编辑本配方') : label('Add recipe', '新增配方');
     catalogEditor.querySelector('.catalog-owner-note').textContent = label(
-      'Confirm with the ' + owner + ' account on GitHub to publish these changes.',
-      '使用 ' + owner + ' 账号在 GitHub 上确认，即可发布更改。'
+      'Publish this recipe to the public Day Lab list.',
+      '发布后，访客就能在 Day Lab 主列表里看到这份配方。'
     );
     const labels = {
       name: label('Name', '名称'), emoji: locale.text('Emoji'), category: locale.text('Category'),
@@ -450,7 +452,7 @@
     byId('catalog-ingredients').value = project?.ingredients.map(row => row.join(': ')).join('\n') || '';
     byId('catalog-method').value = project?.steps || '';
     byId('catalog-notes').value = project?.tip || '';
-    byId('catalog-submit').textContent = label('Continue on GitHub', '前往 GitHub 确认');
+    byId('catalog-submit').textContent = unifiedAuth ? label('Publish recipe', '发布配方') : label('Continue on GitHub', '前往 GitHub 确认');
     byId('catalog-cancel').textContent = locale.text('Cancel');
     byId('catalog-handoff-link').replaceChildren();
     catalogEditor.showModal();
@@ -474,8 +476,35 @@
     window.dayLabHandoff.issue('Day Lab catalog', body, result);
   }
 
+  async function publishRecipe(id, data, form, status) {
+    if (savingRecipe) return false;
+    savingRecipe = true;
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    status.textContent = label('Publishing…', '正在发布…');
+    try {
+      const {item} = await window.siteAccount.request('/day-lab/admin/content', {
+        method: 'PUT', body: {id, kind: 'recipe', data, action: 'publish'}
+      });
+      if (!item?.data) throw new Error('unavailable');
+      status.textContent = '';
+      document.dispatchEvent(new CustomEvent('day-lab:recipe-published', {detail: {...item.data, id: item.id}}));
+      return true;
+    } catch (error) {
+      status.textContent = error.message === 'unauthorized'
+        ? label('Sign in again to publish.', '请重新登录后发布。')
+        : error.message === 'conflict'
+          ? label('This item changed or was already collected. Reload the page and try again.', '内容已更新或已被收录。请刷新页面后重试。')
+          : label('Could not publish this recipe. Check the fields and try again.', '配方发布失败，请检查填写内容后重试。');
+      return false;
+    } finally {
+      savingRecipe = false;
+      submit.disabled = false;
+    }
+  }
+
   byId('catalog-form').addEventListener('input', event => event.target.setCustomValidity(''));
-  byId('catalog-form').addEventListener('submit', event => {
+  byId('catalog-form').addEventListener('submit', async event => {
     event.preventDefault();
     if (!isManaging()) return;
     const ingredientsInput = byId('catalog-ingredients');
@@ -498,18 +527,42 @@
       kind: selectedOption?.dataset.kind || kind, ingredients,
       steps: byId('catalog-method').value.trim(), tip: byId('catalog-notes').value.trim()
     };
-    const command = editing ? {type: 'edit', projectId: editing.id, recipe, lang: editingLanguage} : {type: 'add', recipe, lang: editingLanguage};
-    confirmOwnerAction(command, recipe.name, byId('catalog-handoff-link'));
+    const status = byId('catalog-handoff-link');
+    if (!unifiedAuth) {
+      const command = editing ? {type: 'edit', projectId: editing.id, recipe, lang: editingLanguage}
+        : {type: 'add', recipe, lang: editingLanguage};
+      confirmOwnerAction(command, recipe.name, status);
+      return;
+    }
+    const {kind: recipeKind, emoji, ...translation} = recipe;
+    const data = editing && editingLanguage === 'zh-CN'
+      ? {...editing, kind: recipeKind, emoji, zh: translation}
+      : {...editing, ...recipe};
+    if (!editing && editingLanguage === 'zh-CN') data.zh = translation;
+    if (await publishRecipe(editing?.id || 'recipe-' + crypto.randomUUID(), data, event.currentTarget, status)) {
+      catalogEditor.close();
+    }
   });
   byId('community-adopt-name').addEventListener('input', event => event.target.setCustomValidity(''));
-  byId('community-adopt').addEventListener('submit', event => {
+  byId('community-adopt').addEventListener('submit', async event => {
     event.preventDefault();
     if (!isManaging() || !openedComment) return;
     const nameField = byId('community-adopt-name');
     const name = nameField.value.trim();
     if (!name) return fieldError(nameField, label('Enter a name.', '请输入配方名称。'));
-    const command = {type: 'adopt', commentId: openedComment.id, revision: openedComment.revision || openedComment.updatedAt, name};
-    confirmOwnerAction(command, name, byId('community-adoption-link'));
+    const comment = openedComment;
+    const status = byId('community-adoption-link');
+    if (!unifiedAuth) {
+      const command = {type: 'adopt', commentId: comment.id, revision: comment.revision || comment.updatedAt, name};
+      confirmOwnerAction(command, name, status);
+      return;
+    }
+    const data = {...comment.recipe, name, source: {commentId: comment.id, author: comment.author, url: comment.url}};
+    if (comment.lang === 'zh-CN') {
+      const {ingredients, steps, tip} = data;
+      data.zh = {name, ingredients, steps, tip};
+    }
+    await publishRecipe('recipe-' + crypto.randomUUID(), data, event.currentTarget, status);
   });
   byId('catalog-add').addEventListener('click', () => openCatalogEditor(null));
   byId('community-refresh').addEventListener('click', () => refresh(true));
@@ -551,6 +604,13 @@
   document.addEventListener('day-lab:select', event => {
     projectId = event.detail.projectId;
     byId('catalog-edit').hidden = !projectId;
+  });
+  document.addEventListener('day-lab:catalog', ({detail: {recipes}}) => {
+    catalogReady = true;
+    catalog = recipes;
+    updateVisibleComments();
+    render();
+    if (dialog.open) renderDialog();
   });
   document.addEventListener('day-lab:discussion-count', event => {
     const {number, count} = event.detail || {};

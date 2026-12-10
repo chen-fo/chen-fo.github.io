@@ -33,3 +33,26 @@ CREATE TABLE IF NOT EXISTS day_lab_discussion_creation (
   owner TEXT NOT NULL,
   expires_at INTEGER NOT NULL
 ) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS day_lab_content (
+  kind TEXT NOT NULL CHECK (kind IN ('section', 'post', 'playlist', 'recipe')),
+  id TEXT NOT NULL,
+  draft TEXT CHECK (json_valid(draft) OR draft IS NULL),
+  live TEXT CHECK (json_valid(live) OR live IS NULL),
+  updated_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (kind, id)
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS day_lab_images (
+  key TEXT PRIMARY KEY,
+  mime TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  storage TEXT NOT NULL CHECK (storage IN ('d1', 'r2'))
+) WITHOUT ROWID;
+
+CREATE TABLE IF NOT EXISTS day_lab_image_parts (
+  key TEXT NOT NULL REFERENCES day_lab_images(key) ON DELETE CASCADE,
+  part INTEGER NOT NULL,
+  body BLOB NOT NULL,
+  PRIMARY KEY (key, part)
+) WITHOUT ROWID;

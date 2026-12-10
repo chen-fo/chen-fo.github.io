@@ -34,9 +34,11 @@ playlists:
           artist_url: https://bkso.baidu.com/item/保罗·麦卡特尼/4511760
         url: https://c6.y.qq.com/base/fcgi-bin/u?__=UMXbJ2m8qkjH
 ---
-{% if page.playlists.size > 0 %}
-<section aria-labelledby="playlists-title">
+<div data-day-lab-posts="books-music"></div>
+<section aria-labelledby="playlists-title"{% if site.site_assistant_api or page.playlists.size == 0 %} hidden{% endif %}>
   <h2 id="playlists-title" data-i18n>Playlists</h2>
+  <div data-day-lab-playlists>
+  {% unless site.site_assistant_api %}
   {% for playlist in page.playlists %}
     {% assign fallback_id = 'list-' | append: forloop.index %}
     {% assign playlist_id = playlist.id | default: fallback_id %}
@@ -82,8 +84,8 @@ playlists:
       </div>
     </details>
   {% endfor %}
+  {% endunless %}
+  </div>
 </section>
+<p class="section-empty" data-day-lab-empty data-i18n{% if site.site_assistant_api or page.playlists.size > 0 %} hidden{% endif %}>No book or music recommendations yet.</p>
 <script src="{{ '/assets/js/day-lab-music.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
-{% else %}
-<p class="section-empty" data-i18n>No book or music recommendations yet.</p>
-{% endif %}

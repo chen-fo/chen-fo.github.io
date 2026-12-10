@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const playlists = [...document.querySelectorAll('details[data-playlist-id]')];
+  const playlistContainer = document.querySelector('[data-day-lab-playlists]');
   let activePlaylist = null;
   let activeTrack = null;
   let hoverTimer;
@@ -43,24 +43,135 @@
     target.scrollIntoView({block: 'nearest'});
   }
 
-  for (const playlist of playlists) {
-    playlist.addEventListener('toggle', () => {
-      if (playlist.open && playlist !== activePlaylist) select(playlist);
-      if (!playlist.open && playlist === activePlaylist) select(playlists.find(p => p.open) || null);
-    });
-    for (const track of playlist.querySelectorAll('[data-track-id]')) {
-      track.addEventListener('pointerenter', event => {
-        if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
-        clearTimeout(hoverTimer);
-        hoverTimer = setTimeout(() => { if (playlist.open) select(playlist, track); }, 240);
+  function bindPlaylists() {
+    const playlists = [...playlistContainer.querySelectorAll('details[data-playlist-id]')];
+    for (const playlist of playlists) {
+      playlist.addEventListener('toggle', () => {
+        if (!playlist.isConnected) return;
+        if (playlist.open && playlist !== activePlaylist) select(playlist);
+        if (!playlist.open && playlist === activePlaylist) select(playlists.find(p => p.open) || null);
       });
-      track.addEventListener('pointerleave', () => clearTimeout(hoverTimer));
-      track.addEventListener('focusin', () => select(playlist, track));
-      track.addEventListener('click', event => {
-        select(playlist, track);
-        if (event.target.closest('.track-ask')) document.dispatchEvent(new Event('sprout:ask'));
-      });
+      for (const track of playlist.querySelectorAll('[data-track-id]')) {
+        track.addEventListener('pointerenter', event => {
+          if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+          clearTimeout(hoverTimer);
+          hoverTimer = setTimeout(() => { if (playlist.open) select(playlist, track); }, 240);
+        });
+        track.addEventListener('pointerleave', () => clearTimeout(hoverTimer));
+        track.addEventListener('focusin', () => select(playlist, track));
+        track.addEventListener('click', event => {
+          select(playlist, track);
+          if (event.target.closest('.track-ask')) document.dispatchEvent(new Event('sprout:ask'));
+        });
+      }
     }
+  }
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text) node.textContent = text;
+    return node;
+  }
+
+  function label(container, english, chinese, englishUrl, chineseUrl) {
+    for (const [language, text, target] of [
+      ['en', english || chinese, englishUrl || chineseUrl],
+      ['zh-CN', chinese || english, chineseUrl || englishUrl]
+    ]) {
+      const href = window.dayLabContentUrl(target);
+      const node = element(href ? 'a' : 'span', '', text);
+      node.lang = language;
+      if (href) node.href = href;
+      container.append(node);
+    }
+  }
+
+  function createTrack(track) {
+    const row = element('li');
+    row.id = 'track-' + track.id;
+    row.dataset.trackId = track.id;
+    row.tabIndex = -1;
+    const href = window.dayLabContentUrl(track.url);
+    const song = element(href ? 'a' : 'span', '', track.title);
+    if (href) song.href = href;
+    row.append(song);
+    if (track.artist || track.zh?.artist) {
+      const singer = element('span', 'playlist-copy muted', ' · ');
+      label(singer, track.artist, track.zh?.artist, track.artist_url, track.zh?.artist_url);
+      row.append(singer);
+    }
+    if (document.getElementById('site-assistant')) {
+      const ask = element('button', 'track-ask playlist-copy');
+      ask.type = 'button';
+      ask.hidden = true;
+      label(ask, 'Ask Sprout', '问小芽');
+      row.append(ask);
+    }
+    return row;
+  }
+
+  function createPlaylist({id, data}, open) {
+    const playlist = element('details', 'playlist');
+    playlist.id = 'playlist-' + id;
+    playlist.dataset.playlistId = id;
+    playlist.open = open;
+
+    const heading = element('summary');
+    const src = window.dayLabContentUrl(data.cover);
+    if (src) {
+      const cover = element('img', 'playlist-artwork');
+      cover.src = src;
+      cover.alt = data.coverAlt || '';
+      cover.width = 112;
+      cover.height = 112;
+      cover.loading = 'lazy';
+      heading.append(cover);
+    } else {
+      const placeholder = element('span', 'playlist-placeholder', '♪');
+      placeholder.setAttribute('aria-hidden', 'true');
+      heading.append(placeholder);
+    }
+    const title = element('strong', 'playlist-copy');
+    label(title, data.title, data.zh?.title);
+    const doodles = element('span', 'playlist-doodles');
+    doodles.setAttribute('aria-hidden', 'true');
+    heading.append(title, doodles);
+
+    const body = element('div', 'playlist-content');
+    if (data.description || data.zh?.description) {
+      const intro = element('p', 'playlist-copy playlist-intro');
+      label(intro, data.description, data.zh?.description);
+      body.append(intro);
+    }
+    const tracks = element('ol', 'music-tracks');
+    for (const track of data.tracks || []) tracks.append(createTrack(track));
+    body.append(tracks);
+    playlist.append(heading, body);
+    return playlist;
+  }
+
+  function replacePlaylists({items}) {
+    const open = new Set([...playlistContainer.querySelectorAll('details[open]')].map(playlist => playlist.dataset.playlistId));
+    const activePlaylistId = activePlaylist?.id;
+    const activeTrackId = activeTrack?.id;
+    const hadFocus = playlistContainer.contains(document.activeElement);
+    const focusedControl = document.activeElement?.tagName;
+    const records = items.filter(item => item.kind === 'playlist').sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
+    playlistContainer.replaceChildren(...records.map(item => createPlaylist(item, open.has(item.id))));
+    playlistContainer.closest('section').hidden = records.length === 0;
+    bindPlaylists();
+    showAskButtons();
+
+    const playlist = document.getElementById(activePlaylistId);
+    const track = document.getElementById(activeTrackId);
+    select(playlist, playlist?.contains(track) ? track : null);
+    if (hadFocus) {
+      const control = focusedControl === 'BUTTON' ? '.track-ask' : 'a';
+      (track?.querySelector(control) || playlist?.querySelector('summary'))?.focus({preventScroll: true});
+    }
+    locate(location.hash.slice(1));
+    document.dispatchEvent(new Event('day-lab:playlists'));
   }
 
   function showAskButtons() {
@@ -68,6 +179,7 @@
       for (const button of document.querySelectorAll('.track-ask')) button.hidden = false;
     }
   }
+  bindPlaylists();
   document.addEventListener('site-account:ready', showAskButtons);
   showAskButtons();
   document.addEventListener('sprout:point', ({detail}) => {
@@ -79,4 +191,7 @@
   });
   window.addEventListener('hashchange', () => locate(location.hash.slice(1)));
   locate(location.hash.slice(1));
+  window.dayLabPublishedContent?.then(content => {
+    if (content) replacePlaylists(content);
+  });
 })();
