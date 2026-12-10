@@ -28,6 +28,8 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
 }
 .day-lab-post[open] summary::after { transform: rotate(225deg); }
 .day-lab-post-title { font-size: 1.16rem; font-weight: 650; overflow-wrap: anywhere; }
+.day-lab-post-caption { display: grid; gap: 2px; min-width: 0; }
+.day-lab-post-date { color: var(--muted); font-size: .82rem; }
 .day-lab-post-cover {
   width: clamp(63px, 21vw, 144px);
   aspect-ratio: 4 / 3;
