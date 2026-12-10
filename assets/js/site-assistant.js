@@ -117,7 +117,7 @@
   let error = '';
   let accountError = '';
   let attempt = 0;
-  const dayLab = /\/day-lab(?:\/|\.html)?$/.test(location.pathname);
+  const dayLab = /\/day-lab\/recipes\/?$/.test(location.pathname);
   const siteManager = /\/(?:day-lab\/)?manage\/?$/.test(location.pathname);
   const zh = () => /^zh\b/i.test(language);
   const t = key => labels[key][zh() ? 1 : 0];
