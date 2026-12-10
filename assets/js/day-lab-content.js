@@ -9,6 +9,7 @@
   const idPattern = /^[a-z0-9][a-z0-9_-]{0,99}$/i;
   const requestedSection = new URLSearchParams(location.search).get('id');
   const currentSection = customTitle ? requestedSection : navigation?.querySelector('[aria-current="page"]')?.dataset.sectionId;
+  const contentSection = posts?.dataset.dayLabPosts || currentSection;
   const dateFormat = {timeZone: 'Asia/Shanghai', year: 'numeric', month: 'long', day: 'numeric'};
   const postDateFormats = {
     en: new Intl.DateTimeFormat('en', dateFormat),
@@ -38,23 +39,68 @@
     return '';
   }
 
-  async function load() {
-    if (!endpoint) return null;
-    try {
-      const response = await fetch(new URL('/day-lab/content', endpoint), {
-        cache: 'no-store', signal: AbortSignal.timeout(6500)
-      });
-      if (!response.ok) return null;
-      const body = await response.json();
-      if (!Array.isArray(body?.items)) return null;
-      return {items: body.items.filter(item => idPattern.test(item?.id || '') && typeof item.data === 'object' && item.data)};
-    } catch {
-      return null;
+  async function load(section) {
+    if (!endpoint || !idPattern.test(section || '')) return null;
+    const request = new URL('/day-lab/content', endpoint);
+    request.searchParams.set('section', section);
+    for (const timeout of [7000, 14000]) {
+      const connection = new AbortController();
+      const timer = setTimeout(() => connection.abort(), timeout);
+      try {
+        const response = await fetch(request, {
+          cache: 'no-store', signal: connection.signal
+        });
+        if (!response.ok) {
+          if (response.status < 500 && response.status !== 408 && response.status !== 429) return null;
+          continue;
+        }
+        const body = await response.json();
+        if (Array.isArray(body?.items)) {
+          return {items: body.items.filter(item => idPattern.test(item?.id || '') && typeof item.data === 'object' && item.data)};
+        }
+      } catch {
+        // A timeout or incomplete response may recover on the second connection.
+      } finally {
+        clearTimeout(timer);
+      }
     }
+    return null;
   }
 
   window.dayLabContentUrl = url;
-  window.dayLabPublishedContent = load();
+  window.dayLabPublishedContent = load(contentSection);
+
+  function bilingual(node, english, chinese) {
+    const en = element('span', '', english);
+    const zh = element('span', '', chinese);
+    en.lang = 'en';
+    zh.lang = 'zh-CN';
+    node.replaceChildren(en, zh);
+  }
+
+  let feedback;
+  let feedbackText;
+  if (posts && endpoint && idPattern.test(contentSection || '')) {
+    feedback = element('div', 'section-empty');
+    feedbackText = element('p', 'day-lab-bilingual');
+    feedbackText.setAttribute('role', 'status');
+    bilingual(feedbackText, 'Loading content…', '正在加载内容…');
+    feedback.append(feedbackText);
+    posts.before(feedback);
+  }
+
+  function showLoadFailure() {
+    if (!feedback) {
+      if (customTitle) document.querySelector('[data-day-lab-missing]').hidden = false;
+      return;
+    }
+    bilingual(feedbackText, 'Content could not load. Please try again.', '内容暂时未能加载，请重试。');
+    const retry = element('button', 'btn day-lab-bilingual');
+    retry.type = 'button';
+    bilingual(retry, 'Reload', '重新加载');
+    retry.addEventListener('click', () => location.reload());
+    feedback.append(retry);
+  }
 
   function title(data, fallback = '') {
     return window.dayLabLocale?.language === 'zh-CN'
@@ -181,17 +227,19 @@
     return article;
   }
 
-  function locatePost() {
-    const id = location.hash.slice(1);
-    if (!id.startsWith('post-')) return;
+  async function locatePost() {
+    const hash = location.hash;
+    const id = hash.slice(1);
+    if (!id.startsWith('post-') || !idPattern.test(id.slice(5))) return;
     const post = document.getElementById(id);
-    if (!post && posts?.dataset.dayLabPosts === 'places' && published?.items.some(item =>
-      item.kind === 'post' && item.data.section === 'recipes' && id === 'post-' + item.id)) {
+    if (!post && contentSection === 'places' && published) {
       const recipePage = defaults.get('recipes')?.href;
-      if (recipePage) {
+      const recipes = recipePage ? await load('recipes') : null;
+      if (location.hash === hash && recipes?.items.some(item =>
+        item.kind === 'post' && item.data.section === 'recipes' && id === 'post-' + item.id)) {
         const target = new URL(recipePage);
         target.search = location.search;
-        target.hash = location.hash;
+        target.hash = hash;
         location.replace(target.href);
       }
       return;
@@ -215,11 +263,10 @@
     }
     if (!posts) return;
     const open = new Map([...posts.querySelectorAll('.day-lab-post')].map(post => [post.id, post.open]));
-    const section = posts.dataset.dayLabPosts || currentSection;
     const entries = published.items
-      .filter(item => item.kind === 'post' && item.data.section === section)
+      .filter(item => item.kind === 'post' && item.data.section === contentSection)
       .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
-    posts.replaceChildren(...entries.map(entry => renderPost(entry, open.get('post-' + entry.id) ?? (section === 'places'))));
+    posts.replaceChildren(...entries.map(entry => renderPost(entry, open.get('post-' + entry.id) ?? (contentSection === 'places'))));
     syncEmpty();
   }
 
@@ -229,19 +276,9 @@
   window.dayLabPublishedContent.then(content => {
     published = content;
     if (published) {
+      feedback?.remove();
       draw();
       locatePost();
-    } else if (customTitle) {
-      document.querySelector('[data-day-lab-missing]').hidden = false;
-    } else if (empty && endpoint) {
-      const message = element('p', 'section-empty day-lab-bilingual');
-      const english = element('span', '', 'This section is temporarily unavailable.');
-      const chinese = element('span', '', '这个栏目暂时无法打开。');
-      english.lang = 'en';
-      chinese.lang = 'zh-CN';
-      message.setAttribute('role', 'status');
-      message.append(english, chinese);
-      empty.after(message);
-    }
+    } else showLoadFailure();
   });
 })();
