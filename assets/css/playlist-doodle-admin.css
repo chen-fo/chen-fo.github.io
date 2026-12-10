@@ -1,0 +1,78 @@
+.admin-playlist-doodles h4 {
+  font-size: .9rem;
+  margin: 14px 0 7px;
+}
+.admin-playlist-doodles .admin-actions { margin-block: 10px 18px; }
+.admin-playlist-doodles .admin-actions .btn { font-size: .8rem; }
+.admin-doodle-preview {
+  width: min(100%, 350px);
+  min-height: 103px;
+  display: grid;
+  margin-block: 8px 12px;
+  padding: 9px;
+  border: 1px solid var(--admin-rule);
+  border-radius: 13px;
+  background: var(--admin-quiet);
+}
+.admin-doodle-preview > .playlist-doodles {
+  width: 100%;
+  height: 100%;
+  min-height: 85px;
+}
+.admin-doodle-slots,
+.admin-doodle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 94px), 1fr));
+  gap: 7px;
+}
+.admin-doodle-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 90px), 1fr)); }
+.admin-doodle-grid > .btn,
+.admin-doodle-slots > .btn {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 56px;
+  padding: 5px 6px;
+  text-align: center;
+  line-height: 1.2;
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+.admin-doodle-grid > div.btn { cursor: default; }
+.admin-doodle-grid > .btn[aria-pressed="true"],
+.admin-doodle-slots > .btn[aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--green);
+  background: var(--tint);
+}
+.admin-doodle-picture {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+.admin-doodle-picture:empty {
+  width: 22px;
+  height: 22px;
+  border: 1px dashed var(--admin-rule);
+  border-radius: 5px;
+}
+.admin-doodle-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.admin-doodle-add {
+  margin-block-start: 13px;
+  padding: 8px 12px;
+  border: 1px solid var(--admin-rule);
+  border-radius: 10px;
+  background: var(--admin-quiet);
+}
+.admin-doodle-add > summary { font-weight: 600; }
+.admin-doodle-add[open] > summary { margin-block-end: 9px; }
+.admin-doodle-add input[type="file"] { text-overflow: ellipsis; }
+.admin-doodle-status { margin-block: 7px 0; }

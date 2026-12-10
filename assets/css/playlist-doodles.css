@@ -1,0 +1,73 @@
+.playlist-doodles.playlist-doodles--custom {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: clamp(58px, 13vw, 104px);
+  aspect-ratio: auto;
+  background: none;
+  container-type: inline-size;
+}
+
+.playlist-doodle-sticker {
+  --x: 17%;
+  --y: 31%;
+  --tilt: -14deg;
+  --sticker: #fbefcf;
+  position: absolute;
+  inset-inline-start: var(--x);
+  inset-block-start: var(--y);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  width: clamp(14px, 19cqw, 49px);
+  aspect-ratio: 1;
+  border-radius: 28% 31% 24% 35%;
+  background: var(--sticker);
+  box-shadow: 0 1px 2px rgb(46 48 38 / 12%);
+  transform: translate(-50%, -50%) rotate(var(--tilt));
+  line-height: 1;
+}
+
+.playlist-doodle-sticker[data-slot="upper-middle"] {
+  --x: 50%;
+  --y: 29%;
+  --tilt: 8deg;
+  --sticker: #e9efdf;
+}
+
+.playlist-doodle-sticker[data-slot="upper-right"] {
+  --x: 82%;
+  --y: 36%;
+  --tilt: 13deg;
+  --sticker: #f6e4e9;
+}
+
+.playlist-doodle-sticker[data-slot="lower-left"] {
+  --x: 34%;
+  --y: 72%;
+  --tilt: -8deg;
+  --sticker: #efe9f6;
+}
+
+.playlist-doodle-sticker[data-slot="lower-right"] {
+  --x: 69%;
+  --y: 70%;
+  --tilt: 11deg;
+  --sticker: #f9e7db;
+}
+
+.playlist-doodle-symbol {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  color: var(--green);
+  font-size: 14px;
+  font-size: clamp(11px, 15cqw, 36px);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.playlist-doodle-sticker img {
+  display: block;
+  width: 78%;
+  height: 78%;
+  object-fit: contain;
+}
