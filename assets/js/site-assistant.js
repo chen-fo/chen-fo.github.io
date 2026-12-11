@@ -73,6 +73,10 @@
     here: ['What recipes are in Day Lab?', 'Day Lab 有哪些配方？'],
     starter: ['What does Fanke work on?', '站主在研究什么？'],
     trackQuestion: ['Who sings this song?', '这首歌是谁唱的？'],
+    trackListen: ['Where can I listen to this song?', '这首歌在哪儿能听？'],
+    trackArtist: ['Where can I read more about this artist?', '在哪儿能了解这位歌手？'],
+    trackPlaylist: ['Which playlist is this song in?', '这首歌收录在哪张歌单？'],
+    trackNext: ['What should I listen to next on this playlist?', '这张歌单里，接下来可以听哪首？'],
     playlistQuestion: ['Which songs are on this playlist?', '这张歌单有哪些歌？'],
     recipeQuestion: ['What goes into this recipe?', '这份配方要用哪些材料？'],
     guest: ['Guest', '访客'],
@@ -97,6 +101,7 @@
     loginExchange: ['The assistant could not complete sign-in with its server. Try signing in again.', '小助手未能向服务器完成登录验证，请重新登录。'],
     browserStorage: ['Allow this site’s session storage to sign in.', '请允许此网站使用会话存储，再尝试登录。']
   };
+  const trackQuestions = ['trackQuestion', 'trackListen', 'trackArtist', 'trackPlaylist', 'playlistQuestion', 'trackNext'];
   const callbackErrors = new Map([
     ['cancelled', 'loginCancelled'],
     ['callback', 'loginCallback'],
@@ -111,6 +116,7 @@
 
   let language = window.dayLabLocale?.language || get(local, 'day-lab-language') ||
     (preview && document.documentElement.lang) || navigator.language;
+  let trackSuggestion = trackQuestions[Math.floor(Math.random() * trackQuestions.length)];
   let viewer = null;
   let token = '';
   let memoryGuestId;
@@ -136,7 +142,7 @@
   }
 
   function readingQuestion({trackId, playlistId, recipeId}) {
-    if (trackId) return t('trackQuestion');
+    if (trackId) return t(trackSuggestion);
     if (playlistId) return t('playlistQuestion');
     if (recipeId) return t('recipeQuestion');
     return '';
@@ -497,7 +503,12 @@
 
   launch.addEventListener('click', () => open());
   document.addEventListener('sprout:reading', render);
-  document.addEventListener('sprout:ask', () => open());
+  document.addEventListener('sprout:ask', () => {
+    const choices = trackQuestions.filter(key => key !== trackSuggestion);
+    trackSuggestion = choices[Math.floor(Math.random() * choices.length)];
+    render();
+    open();
+  });
   messageList.addEventListener('click', event => {
     const link = event.target.closest('a');
     if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
