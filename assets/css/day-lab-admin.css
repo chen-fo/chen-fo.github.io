@@ -163,6 +163,79 @@ main:has(.day-lab-admin) { width: min(100%, 1000px); }
 .sprout-usage-count { margin: 0; }
 .sprout-usage-form { display: flex; gap: 8px; align-items: end; }
 .sprout-usage-form label { flex: 1; min-width: 0; margin: 0; }
+
+/* Owner-only site report */
+.site-report-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 14px 0 18px;
+}
+.site-report-totals dt { color: var(--muted); font-size: .82rem; }
+.site-report-totals dd {
+  margin: 3px 0 0;
+  font-size: 1.7rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--green);
+}
+.site-report-ranges { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
+.site-report-ranges .btn[aria-pressed="true"] {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.site-report h3 { margin: 20px 0 8px; font-size: 1rem; }
+.site-report-series, .site-report-pages, .site-report-comment-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site-report-series li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding-block: 5px;
+}
+.site-report-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tint);
+  overflow: hidden;
+}
+.site-report-bar::before {
+  content: "";
+  display: block;
+  width: var(--share, 0%);
+  height: 100%;
+  background: var(--green);
+  border-radius: inherit;
+}
+.site-report-day, .site-report-count { font-size: .87rem; }
+.site-report-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.site-report-pages li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+  padding-block: 6px;
+  border-top: 1px solid var(--admin-rule);
+}
+.site-report-path { overflow-wrap: anywhere; }
+.site-report-comment {
+  padding: 11px 0;
+  border-top: 1px solid var(--admin-rule);
+}
+.site-report-comment[data-hidden="true"] { opacity: .55; }
+.site-report-comment-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.site-report-comment-head .muted { font-size: .8rem; }
+.site-report-comment-body {
+  margin: 5px 0 7px;
+  font-size: .92rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 630px) {
   .admin-grid { grid-template-columns: minmax(0, 1fr); }
   .admin-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
