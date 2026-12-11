@@ -75,6 +75,18 @@
     'Open Day Lab on the website to reply.': '在网站上打开生活实验室即可回复。',
     'The reply editor could not load. Reload Day Lab to try again.': '回复框加载失败，请刷新生活实验室页面后重试。',
     'The comment editor could not load. You can open the discussion on GitHub.': '评论框加载失败，你可以前往 GitHub 查看讨论。',
+    'Like this post': '给这篇帖子点赞',
+    'Unlike': '取消点赞',
+    'Leave a comment': '留言',
+    'Post comment': '发表留言',
+    'Your name': '你的名字',
+    'Write a comment': '写一条留言',
+    'Write a comment first.': '请先写一条留言。',
+    'Add a name for your comment.': '请填写你的名字。',
+    'Posting…': '正在发表…',
+    'Comment posted.': '留言已发表。',
+    'Could not post. Your draft is still here.': '发表失败，草稿已保留。',
+    'You have posted several comments just now. Try again later.': '你刚刚发表了好几条留言，请稍后再试。',
   };
 
   const categories = {

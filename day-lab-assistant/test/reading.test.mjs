@@ -14,9 +14,13 @@ const library = {documents:[{path:'/research/', title:'Research', sections:[
   {heading:'Trials', anchor:'real-robot-tests', text:'The tactile gripper needed two trials to succeed.\nRead our newsletter.'}
 ]}], playlists:[playlist]};
 
-function visitor(t, published = []) {
+function visitor(t, published = [], {
+  endpoint = 'https://upstream.example/chat', model = 'gpt-test', answer, provider, tongjiKey,
+  expectedEndpoint = endpoint, expectedKey = 'fixture'
+} = {}) {
   const env = {SITE_ORIGIN: origin, OWNER_GITHUB_ID:'1', SESSION_SECRET:'a'.repeat(32),
-    HIGHLAND_CHAT_URL:'https://upstream.example/chat', HIGHLAND_MODEL:'gpt-test', HIGHLAND_API_KEY:'fixture',
+    HIGHLAND_CHAT_URL:endpoint, HIGHLAND_MODEL:model, HIGHLAND_API_KEY:'fixture',
+    SITE_ASSISTANT_PROVIDER:provider, TONGJI_API_KEY:tongjiKey,
     DB: {prepare: sql => sql.includes('sprout_api_usage')
       ? {bind: () => ({first: async () => ({remaining: null})})}
       : {all: async () => ({results: published})}}};
@@ -26,8 +30,10 @@ function visitor(t, published = []) {
       return Response.json({about:'Site owner', posts:[], recipes:[recipe], library:'/assets/data/site-library.json'});
     }
     if (String(url) === origin + '/assets/data/site-library.json') return Response.json(library);
-    assert.equal(String(url), env.HIGHLAND_CHAT_URL);
+    assert.equal(String(url), expectedEndpoint);
+    assert.equal(new Headers(options.headers).get('authorization'), 'Bearer ' + expectedKey);
     modelCalls.push(JSON.parse(options.body));
+    if (answer) return Response.json({choices:[{message:{content:answer}}]});
     return Response.json({}, {status:402});
   });
   async function ask(question, loc, language = 'en') {
@@ -39,6 +45,38 @@ function visitor(t, published = []) {
   }
   return {ask, modelCalls};
 }
+
+test('Sprout uses OpenAI Chat Completions for Luna even when a Tongji key is configured', async t => {
+  const answer = 'The tactile gripper needed two trials.';
+  const {ask, modelCalls} = visitor(t, [], {
+    endpoint:'https://api.openai.com/v1/chat/completions', model:'gpt-6-luna', answer,
+    provider:'openai', tongjiKey:'tongji-fixture'
+  });
+  const result = await ask('Summarize the tactile gripper trials.', {pagePath:'/research/'});
+  assert.equal(result.status, 200);
+  assert.equal(result.answer, answer);
+  assert.equal(modelCalls.length, 1);
+  const [request] = modelCalls;
+  assert.equal(request.model, 'gpt-6-luna');
+  assert.equal(request.max_completion_tokens, 1024);
+  assert.equal(request.reasoning_effort, 'low');
+  assert.equal(Object.hasOwn(request, 'max_tokens'), false);
+});
+
+test('Sprout uses the Tongji endpoint and key when Tongji is explicitly selected', async t => {
+  const answer = 'The tactile gripper needed two trials.';
+  const {ask, modelCalls} = visitor(t, [], {
+    answer, provider:'tongji', tongjiKey:'tongji-fixture',
+    expectedEndpoint:'https://agi.tongji.edu.cn/v1/chat/completions', expectedKey:'tongji-fixture'
+  });
+  const result = await ask('Summarize the tactile gripper trials.', {pagePath:'/research/'});
+  assert.equal(result.status, 200);
+  assert.equal(result.answer, answer);
+  assert.equal(modelCalls.length, 1);
+  const [request] = modelCalls;
+  assert.equal(request.model, 'DeepSeek-V4.1-Flash');
+  assert.equal(request.max_tokens, 500);
+});
 
 test('playlist ordinals, current song and language are resolved from the published track list', async t => {
   const {ask, modelCalls} = visitor(t);

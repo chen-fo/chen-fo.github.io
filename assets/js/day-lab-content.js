@@ -224,6 +224,10 @@
       if (node) content.append(node);
     }
     article.append(content);
+    const engagement = window.dayLabEngagement && posts.dataset.dayLabPosts
+      ? window.dayLabEngagement.post({id, section: posts.dataset.dayLabPosts})
+      : null;
+    if (engagement) article.append(engagement);
     return article;
   }
 

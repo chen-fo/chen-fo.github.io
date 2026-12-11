@@ -6,6 +6,10 @@ import {
   saveOwnerDoodleIcon, uploadContentImage, writeOwnerContent
 } from './content.mjs';
 import {readSproutUsage, reserveSproutCall, setSproutAllowance, validSproutAllowance} from './sprout-usage.mjs';
+import {
+  EngagementError, hideComment, pruneStatements, readComment, readPostEngagement, readPostQuery, readTotals,
+  readView, recordView, toggleLike, validVisitor, writeComment
+} from './engagement.mjs';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {fatal: true});
@@ -358,9 +362,13 @@ function readChat({messages, recipeId, playlistId, trackId, pagePath, language, 
 }
 
 function providerSettings(env) {
-  const url = new URL(env.HIGHLAND_CHAT_URL || 'https://www.highland-api.top/v1/chat/completions');
-  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash ||
-      !env.HIGHLAND_MODEL?.trim() || !env.HIGHLAND_API_KEY?.trim()) throw new Error('Missing provider settings');
+  if (!env.HIGHLAND_CHAT_URL?.trim() || !env.HIGHLAND_MODEL?.trim() || !env.HIGHLAND_API_KEY?.trim()) {
+    throw new Error('Missing provider settings');
+  }
+  const url = new URL(env.HIGHLAND_CHAT_URL);
+  if (url.protocol !== 'https:' || url.username || url.password || url.search || url.hash) {
+    throw new Error('Invalid provider URL');
+  }
   return url.href;
 }
 
@@ -439,7 +447,7 @@ async function complete(env, endpoint, {site, community}, language, turns, reser
   }
   messages[messages.length - 1] = {role: 'user', content: JSON.stringify(evidence)};
   const model = env.HIGHLAND_MODEL.trim();
-  const completion = model === 'gpt-6.2-sol'
+  const completion = model === 'gpt-6.2-sol' || model === 'gpt-6-luna'
     ? {max_completion_tokens: 1024, reasoning_effort: 'low'}
     : {max_tokens: 500};
   const body = JSON.stringify({model, messages, ...completion, stream: false});
@@ -476,6 +484,68 @@ async function sproutPrincipal(request, env, settings, guestId) {
   return {id: 'guest:' + hash, accountType: 'guest', label: hash.slice(0, 8)};
 }
 
+// Page views, likes and comments identify a visitor the same way Sprout does:
+// a signed-in account by its GitHub id, otherwise by an HMAC of the browser id.
+// The purpose string keeps these hashes distinct from the chat-usage ones.
+async function engagementVisitor(request, env, settings, guestId) {
+  if (request.headers.has('authorization')) {
+    const {viewer} = await authenticated(request, env, settings);
+    return {id: 'github:' + viewer.id, login: viewer.login, owner: viewer.owner};
+  }
+  if (!validVisitor(guestId)) return null;
+  return {id: 'guest:' + await sign(env, 'engagement-visitor-v1.' + guestId.toLowerCase())};
+}
+
+// The visitor id arrives in the query string for reads and in the JSON body for
+// writes, matching how the page already talks to the other Day Lab endpoints.
+function guestIdFrom(searchParams) {
+  const value = searchParams.get('visitor');
+  return value === null ? undefined : value;
+}
+
+async function viewBeacon(request, env, settings) {
+  const body = await bodyJson(request, 2048);
+  const {path} = readView(body);
+  const visitor = await engagementVisitor(request, env, settings, body.visitor);
+  // A visitor without a usable id still counts as a view, just not as a unique one.
+  await recordView(env.DB, shanghaiDate.format(Date.now()), {path}, visitor?.id ?? null);
+  return json(settings.origin, {counted: true}, 202);
+}
+
+async function postEngagement(request, url, env, settings) {
+  const query = readPostQuery(url.searchParams);
+  const visitor = await engagementVisitor(request, env, settings, guestIdFrom(url.searchParams));
+  if (request.method === 'GET') return json(settings.origin, await readPostEngagement(env.DB, query, visitor?.id));
+  if (request.method === 'POST') {
+    const body = await bodyJson(request, 4096);
+    if (typeof body.liked !== 'boolean') throw invalid();
+    if (!visitor) throw new RequestError('invalid', 400);
+    return json(settings.origin, await toggleLike(env.DB, query, visitor.id, body.liked));
+  }
+  throw new RequestError('not_found', 404);
+}
+
+async function postComments(request, url, env, settings) {
+  const query = readPostQuery(url.searchParams);
+  const visitor = await engagementVisitor(request, env, settings, guestIdFrom(url.searchParams));
+  if (request.method === 'GET') {
+    return json(settings.origin, await readPostEngagement(env.DB, query, visitor?.id));
+  }
+  if (request.method !== 'POST') throw new RequestError('not_found', 404);
+  const body = await bodyJson(request, 8192);
+  if (!visitor) throw new RequestError('invalid', 400);
+  const draft = readComment({...query, body: body.body, name: body.name}, visitor.login ? visitor : null);
+  const comment = await writeComment(env.DB, draft, visitor.id);
+  return json(settings.origin, {comment, likes: (await readPostEngagement(env.DB, query, visitor.id)).likes}, 201);
+}
+
+async function moderateComment(request, env, settings) {
+  const {identity} = await authenticated(request, env, settings);
+  if (identity.id !== settings.owner) throw new RequestError('forbidden', 403);
+  const body = await bodyJson(request, 1024);
+  return json(settings.origin, await hideComment(env.DB, body.commentId));
+}
+
 async function chat(request, env, settings) {
   const {origin} = settings;
   const body = await bodyJson(request, 65536);
@@ -485,13 +555,13 @@ async function chat(request, env, settings) {
   if (context.reading?.answer && !context.community && !responseStyle) {
     return json(origin, {answer: context.reading.answer, ...unlimitedChat});
   }
-  const provider = env.TONGJI_API_KEY
-  ? {
-      HIGHLAND_CHAT_URL: 'https://agi.tongji.edu.cn/v1/chat/completions',
-      HIGHLAND_MODEL: 'DeepSeek-V4.1-Flash',
-      HIGHLAND_API_KEY: env.TONGJI_API_KEY,
-    }
-  : env;
+  const provider = env.SITE_ASSISTANT_PROVIDER === 'tongji'
+    ? {
+        HIGHLAND_CHAT_URL: 'https://agi.tongji.edu.cn/v1/chat/completions',
+        HIGHLAND_MODEL: 'DeepSeek-V4.1-Flash',
+        HIGHLAND_API_KEY: env.TONGJI_API_KEY,
+      }
+    : env;
 
   const endpoint = providerSettings(provider);
   const principal = await sproutPrincipal(request, env, settings, body.guestId);
@@ -597,6 +667,18 @@ async function handle(request, env) {
     if (request.method === 'POST' && url.pathname === '/chat') {
       return await chat(request, env, settings);
     }
+    if (request.method === 'POST' && url.pathname === '/stats/view') {
+      return await viewBeacon(request, env, settings);
+    }
+    if (url.pathname === '/stats/totals') {
+      if (request.method !== 'GET') throw new RequestError('not_found', 404);
+      return json(settings.origin, await readTotals(env.DB, shanghaiDate.format(Date.now())));
+    }
+    if (url.pathname === '/day-lab/post/likes') return await postEngagement(request, url, env, settings);
+    if (url.pathname === '/day-lab/post/comments') return await postComments(request, url, env, settings);
+    if (request.method === 'POST' && url.pathname === '/day-lab/admin/comment-hide') {
+      return await moderateComment(request, env, settings);
+    }
     if (url.pathname === '/admin/sprout-usage') return await manageSproutUsage(request, url, env, settings);
     if (url.pathname.startsWith('/day-lab/admin/')) {
       return await manageDayLab(request, url.pathname, env, settings);
@@ -606,7 +688,7 @@ async function handle(request, env) {
     }
     return json(settings.origin, {error: 'invalid'}, 404);
   } catch (error) {
-    if (error instanceof RequestError || error instanceof ContentError) {
+    if (error instanceof RequestError || error instanceof ContentError || error instanceof EngagementError) {
       return json(settings.origin, {error: error.message}, error.status);
     }
     return json(settings.origin, {error: 'unavailable'}, 503);
@@ -670,5 +752,6 @@ export default {
       env.DB.prepare('DELETE FROM github_sessions WHERE expires_at <= ?').bind(seconds()),
       env.DB.prepare('DELETE FROM day_lab_discussion_creation WHERE expires_at <= ?').bind(seconds())
     ]);
+    await env.DB.batch(pruneStatements(env.DB, shanghaiDate.format(now)));
   }
 };

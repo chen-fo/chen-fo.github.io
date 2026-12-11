@@ -70,3 +70,51 @@ CREATE TABLE IF NOT EXISTS sprout_api_usage (
   calls INTEGER NOT NULL CHECK (calls >= 0),
   remaining INTEGER CHECK (remaining >= 0)
 ) WITHOUT ROWID;
+
+-- One row per counted page view. `path` is the site path without a query or hash.
+CREATE TABLE IF NOT EXISTS site_views (
+  day TEXT NOT NULL,
+  path TEXT NOT NULL,
+  views INTEGER NOT NULL CHECK (views >= 0),
+  PRIMARY KEY (day, path)
+) WITHOUT ROWID;
+
+-- Distinguishes visitors per day without storing an address or user agent. The
+-- stored value is an HMAC of the day and a browser-generated id.
+CREATE TABLE IF NOT EXISTS site_view_visitors (
+  day TEXT NOT NULL,
+  visitor TEXT NOT NULL,
+  PRIMARY KEY (day, visitor)
+) WITHOUT ROWID;
+
+-- One row per browser and post, so a returning visitor keeps one vote.
+CREATE TABLE IF NOT EXISTS post_likes (
+  post_id TEXT NOT NULL,
+  section TEXT NOT NULL,
+  visitor TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (post_id, visitor)
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS post_likes_section ON post_likes (section);
+
+CREATE TABLE IF NOT EXISTS post_comments (
+  id TEXT PRIMARY KEY,
+  post_id TEXT NOT NULL,
+  section TEXT NOT NULL,
+  visitor TEXT NOT NULL,
+  author TEXT NOT NULL,
+  body TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0 CHECK (hidden IN (0, 1))
+) WITHOUT ROWID;
+
+CREATE INDEX IF NOT EXISTS post_comments_post ON post_comments (post_id, created_at);
+
+-- Rolling write budget for anonymous comments, so one browser cannot fill the table.
+CREATE TABLE IF NOT EXISTS post_comment_budget (
+  visitor TEXT NOT NULL,
+  window_start INTEGER NOT NULL,
+  posts INTEGER NOT NULL CHECK (posts >= 0),
+  PRIMARY KEY (visitor, window_start)
+) WITHOUT ROWID;

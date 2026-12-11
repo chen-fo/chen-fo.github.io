@@ -6,8 +6,9 @@ keep_vars = true
 [vars]
 SITE_ORIGIN = "https://chen-fo.github.io"
 OWNER_GITHUB_ID = "231219656"
-HIGHLAND_CHAT_URL = "https://www.highland-api.top/v1/chat/completions"
-HIGHLAND_MODEL = "gpt-6.2-sol"
+SITE_ASSISTANT_PROVIDER = "openai"
+HIGHLAND_CHAT_URL = "https://api.openai.com/v1/chat/completions"
+HIGHLAND_MODEL = "gpt-6-luna"
 GITHUB_CLIENT_ID = "Ov23liea7zjIHqOdlDDz"
 GITHUB_APP_CLIENT_ID = "Iv23lia1oeUQLxI9VlNq"
 SITE_DISCUSSIONS_ENABLED = "true"

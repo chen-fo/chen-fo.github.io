@@ -10,6 +10,7 @@ module SiteLibrary
     'script', 'style', 'template', 'noscript', 'svg', 'nav', 'footer',
     'form', 'dialog', 'button', '[hidden]', '[aria-hidden="true"]', '.sr-only',
     '#site-assistant', '.site-header', '#day-lab-community', '#recipe-likes',
+    '.day-lab-engagement', '.day-lab-views',
     '.pagination', '.post-tags', '.tag-list', '.related-posts'
   ].join(', ').freeze
   BLOCKS = %w[article section div p li br dt dd blockquote pre tr td th figcaption summary].freeze

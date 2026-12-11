@@ -68,11 +68,21 @@
       {{ content }}
       {% unless page.permalink == '/manage/' %}
         <footer class="day-lab-footer">
+          {% if site.site_assistant_api %}
+          <p class="day-lab-views day-lab-bilingual" data-day-lab-views
+             data-stats-api="{{ site.site_assistant_api | escape }}" hidden>
+            <span lang="en" data-day-lab-views-en></span>
+            <span lang="zh-CN" data-day-lab-views-zh></span>
+          </p>
+          {% endif %}
           <a href="{{ '/manage/' | relative_url }}?area=day-lab" class="day-lab-bilingual">
             <span lang="en">Content management</span><span lang="zh-CN">内容管理</span>
           </a>
         </footer>
       {% endunless %}
     </main>
+    {% if site.site_assistant_api %}
+    <script src="{{ '/assets/js/day-lab-engagement.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+    {% endif %}
   </body>
 </html>
