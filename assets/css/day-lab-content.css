@@ -171,7 +171,7 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
   z-index: 1050;
   display: grid;
   gap: 8px;
-  max-width: min(calc(100vw - 32px), 352px);
+  width: min(calc(100vw - 32px), 288px);
   color: var(--ink);
 }
 .day-lab-audio[data-playing="true"] {
@@ -200,12 +200,18 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
   transition: box-shadow .2s ease;
 }
 .day-lab-audio[data-playing="true"] .day-lab-audio-toggle {
-  width: 100%;
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  padding-inline-end: 8px;
   border-radius: 12px;
   box-shadow: none;
   background: var(--tint);
   border-color: #c9d8c6;
 }
+/* While the player is open the disc is the toggle, so the row stays a slim header
+   and the × sits at its end instead of over the video. */
+.day-lab-audio[data-playing="true"] .day-lab-audio-copy { flex: 1; }
 .day-lab-audio-toggle:is(:hover, :active, :focus) { color: inherit; }
 @media (hover: hover) {
   .day-lab-audio:not([data-playing="true"]) .day-lab-audio-toggle:hover {
@@ -261,33 +267,41 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
   white-space: nowrap;
 }
 
-/* Spotify's iframe is 152px tall at this width; the wrapper only exists while open. */
+/* YouTube's player is 16:9, so the stage keeps that ratio at whatever width the
+   control is allowed to take. */
 .day-lab-audio-stage { position: relative; }
 .day-lab-audio-frame {
   display: block;
   width: 100%;
-  height: 152px;
+  aspect-ratio: 16 / 9;
   border: 0;
   border-radius: 12px;
-  background: #fffdf7;
+  background: #16211a;
+  box-shadow: 0 8px 26px #162e2029;
 }
+.day-lab-audio-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+/* The × only exists while the player is open, so the resting pill stays clean. */
 .day-lab-audio-close {
-  position: absolute;
-  z-index: 1;
-  inset-block-start: -8px;
-  inset-inline-end: -8px;
+  display: none;
+  flex: 0 0 auto;
   width: 26px;
   height: 26px;
-  display: grid;
   place-items: center;
   padding: 0;
-  color: var(--green);
-  background: #fffdf7;
-  border: 1px solid #d9e0d3;
+  color: var(--muted);
+  background: none;
+  border: 1px solid transparent;
   border-radius: 50%;
-  box-shadow: 0 2px 8px #162e2024;
-  font: 400 1rem/1 system-ui, sans-serif;
+  font: 400 1.05rem/1 system-ui, sans-serif;
   cursor: pointer;
+}
+.day-lab-audio[data-playing="true"] .day-lab-audio-close { display: grid; }
+@media (hover: hover) {
+  .day-lab-audio-close:hover { color: var(--green); border-color: #c9d8c6; background: #fffdf7; }
 }
 .day-lab-audio :is(button, iframe):focus-visible {
   outline: 2px solid var(--green);
@@ -304,7 +318,7 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
 
 /* The control floats, so the page keeps a matching gap at the bottom. */
 body:has(.day-lab-audio) main { padding-bottom: 108px; }
-body:has(.day-lab-audio[data-playing="true"]) main { padding-bottom: 232px; }
+body:has(.day-lab-audio[data-playing="true"]) main { padding-bottom: 320px; }
 
 @media (max-width: 560px) {
   /* Closed, the pill keeps clear of Sprout's corner. Open, it takes the width it
