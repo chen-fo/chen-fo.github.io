@@ -26,7 +26,7 @@ jobs:
         # The Worker tests use node:sqlite, which needs Node 23.4 or later.
         node-version: '24'
     - name: Test the Worker
-      run: node --test day-lab-assistant/test/
+      run: node --test day-lab-assistant/test/*.test.mjs
     - name: Test the community feed builder
       run: python3 bin/test_day_lab_community.py
 
