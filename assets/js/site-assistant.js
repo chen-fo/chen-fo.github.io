@@ -135,6 +135,13 @@
     return {playlistId: playlist.dataset.playlistId, trackId: track?.dataset.trackId};
   }
 
+  function readingQuestion({trackId, playlistId, recipeId}) {
+    if (trackId) return t('trackQuestion');
+    if (playlistId) return t('playlistQuestion');
+    if (recipeId) return t('recipeQuestion');
+    return '';
+  }
+
   function accountKey() {
     if (preview) return null;
     const account = viewer?.id ?? viewer?.login.toLowerCase();
@@ -194,12 +201,11 @@
     dismiss.setAttribute('aria-label', t('close'));
     messageList.setAttribute('aria-label', t('messages'));
     look('#site-assistant-welcome').textContent = t('welcome');
-    const reading = readingContext();
-    const suggestion = reading.trackId ? 'trackQuestion' : reading.playlistId ? 'playlistQuestion'
-      : reading.recipeId ? 'recipeQuestion' : dayLab ? 'here' : 'starter';
-    suggest.textContent = t(suggestion);
+    const question = readingQuestion(readingContext());
+    suggest.textContent = question || t(dayLab ? 'here' : 'starter');
     suggest.disabled = checking;
-    input.placeholder = reading.trackId || reading.playlistId || reading.recipeId ? t(suggestion) : t('placeholder');
+    input.placeholder = question || t('placeholder');
+    input.required = !question;
     preferences.placeholder = t('styleExample');
     caption.textContent = preview ? t('preview') : checking ? t('loading') : viewer
       ? '@' + viewer.login + (viewer.owner ? ' · ' + t('owner') : '') : t('guest');
@@ -436,12 +442,12 @@
 
   async function submit(event) {
     event.preventDefault();
-    const question = input.value.trim();
+    const reading = readingContext();
+    const question = input.value.trim() || readingQuestion(reading);
     if (!question || sending || checking) return;
     const activeAttempt = ++attempt;
     const message = {role: 'user', content: question};
     const messages = recent.slice(-8).map(({role, content}) => ({role, content: content.slice(0, 1700)})).concat(message);
-    const reading = readingContext();
     const bearer = token;
     sending = true;
     error = '';
