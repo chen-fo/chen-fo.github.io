@@ -81,6 +81,27 @@
         </footer>
       {% endunless %}
     </main>
+    {% unless page.permalink == '/manage/' %}
+    <aside class="day-lab-audio" data-day-lab-audio
+           data-audio-embed="https://open.spotify.com/embed/track/7Jh1bpe76CNTCgdgAdBw4Z?theme=0"
+           aria-label="Background music">
+      <div class="day-lab-audio-stage" data-audio-stage hidden>
+        <button class="day-lab-audio-close" type="button" data-audio-close
+                aria-label="Close the music player">×</button>
+      </div>
+      <button class="day-lab-audio-toggle" type="button" data-audio-toggle
+              aria-pressed="false" aria-label="Play background music">
+        <span class="day-lab-audio-disc" aria-hidden="true">
+          <span class="day-lab-audio-note">♪</span>
+        </span>
+        <span class="day-lab-audio-copy">
+          <span class="day-lab-audio-label" data-audio-label>Background music</span>
+          <span class="day-lab-audio-title">Heroes · David Bowie</span>
+        </span>
+      </button>
+    </aside>
+    <script src="{{ '/assets/js/day-lab-audio.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+    {% endunless %}
     {% if site.site_assistant_api %}
     <script src="{{ '/assets/js/day-lab-engagement.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
     {% endif %}

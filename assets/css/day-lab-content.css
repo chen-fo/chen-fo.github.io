@@ -161,3 +161,162 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
 }
 .day-lab-comment-form .btn.primary:disabled { opacity: .7; cursor: default; }
 .day-lab-comment-status:empty { display: none; }
+
+/* Background music, pinned opposite Sprout's corner so the two never overlap.
+   The Spotify embed is created on demand, so the resting state is just a pill. */
+.day-lab-audio {
+  position: fixed;
+  inset-inline-start: max(16px, env(safe-area-inset-left));
+  inset-block-end: max(18px, env(safe-area-inset-bottom));
+  z-index: 1050;
+  display: grid;
+  gap: 8px;
+  max-width: min(calc(100vw - 32px), 352px);
+  color: var(--ink);
+}
+.day-lab-audio[data-playing="true"] {
+  padding: 10px;
+  background: #fffdf7;
+  border: 1px solid #d9e0d3;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px #162e2029;
+}
+
+.day-lab-audio-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 8px 14px 8px 8px;
+  color: inherit;
+  background: #fffdf7;
+  border: 1px solid #d9e0d3;
+  border-radius: 999px;
+  box-shadow: 0 6px 22px #162e201f;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: box-shadow .2s ease;
+}
+.day-lab-audio[data-playing="true"] .day-lab-audio-toggle {
+  width: 100%;
+  border-radius: 12px;
+  box-shadow: none;
+  background: var(--tint);
+  border-color: #c9d8c6;
+}
+.day-lab-audio-toggle:is(:hover, :active, :focus) { color: inherit; }
+@media (hover: hover) {
+  .day-lab-audio:not([data-playing="true"]) .day-lab-audio-toggle:hover {
+    box-shadow: 0 10px 28px #162e202e;
+  }
+}
+
+/* The disc turns only while the player is open. */
+.day-lab-audio-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, #f7f5ef 0 5px, transparent 5px),
+    radial-gradient(circle at 50% 50%, #40684f 0 6px, transparent 6px),
+    repeating-radial-gradient(circle at 50% 50%, #2f4d3a 0 1px, #3d6249 1px 3px);
+  box-shadow: inset 0 0 0 1px #24382b, 0 2px 6px #162e2033;
+}
+.day-lab-audio-note {
+  font-size: .82rem;
+  line-height: 1;
+  color: #f2f7ef;
+  transform: translateY(-1px);
+}
+.day-lab-audio[data-playing="true"] .day-lab-audio-disc {
+  animation: day-lab-audio-spin 5s linear infinite;
+  box-shadow: inset 0 0 0 1px #24382b, 0 2px 10px #2f4d3a66;
+}
+@keyframes day-lab-audio-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .day-lab-audio[data-playing="true"] .day-lab-audio-disc { animation: none; }
+  .day-lab-audio-toggle { transition: none; }
+}
+
+.day-lab-audio-copy { display: grid; gap: 1px; min-width: 0; }
+.day-lab-audio-label {
+  font-size: .86rem;
+  font-weight: 650;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.day-lab-audio[data-playing="true"] .day-lab-audio-label { color: var(--green); }
+.day-lab-audio-title {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: .74rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Spotify's iframe is 152px tall at this width; the wrapper only exists while open. */
+.day-lab-audio-stage { position: relative; }
+.day-lab-audio-frame {
+  display: block;
+  width: 100%;
+  height: 152px;
+  border: 0;
+  border-radius: 12px;
+  background: #fffdf7;
+}
+.day-lab-audio-close {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: -8px;
+  inset-inline-end: -8px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: var(--green);
+  background: #fffdf7;
+  border: 1px solid #d9e0d3;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px #162e2024;
+  font: 400 1rem/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.day-lab-audio :is(button, iframe):focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+.day-lab-audio-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The control floats, so the page keeps a matching gap at the bottom. */
+body:has(.day-lab-audio) main { padding-bottom: 108px; }
+body:has(.day-lab-audio[data-playing="true"]) main { padding-bottom: 232px; }
+
+@media (max-width: 560px) {
+  /* Closed, the pill keeps clear of Sprout's corner. Open, it takes the width it
+     needs for Spotify's layout and sits above Sprout instead of beside it. */
+  .day-lab-audio { max-width: calc(100vw - 100px); }
+  .day-lab-audio[data-playing="true"] {
+    max-width: calc(100vw - 32px);
+    inset-block-end: max(104px, calc(env(safe-area-inset-bottom) + 96px));
+  }
+}
+@media (max-width: 420px) {
+  .day-lab-audio { max-width: calc(100vw - 92px); }
+  .day-lab-audio-title { display: none; }
+  .day-lab-audio[data-playing="true"] .day-lab-audio-title { display: block; }
+}
