@@ -270,7 +270,8 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
 /* YouTube's player is 16:9, so the stage keeps that ratio at whatever width the
    control is allowed to take. */
 .day-lab-audio-stage { position: relative; }
-.day-lab-audio-frame {
+.day-lab-audio-frame,
+.day-lab-audio-stage > iframe {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
