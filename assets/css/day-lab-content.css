@@ -64,3 +64,100 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
   color: var(--green);
   font-size: 1.75rem;
 }
+
+.day-lab-views {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: .82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.day-lab-engagement {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.day-lab-engagement-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.day-lab-like, .day-lab-comment-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  color: var(--green);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: inherit;
+  font-size: .86rem;
+  cursor: pointer;
+}
+.day-lab-like[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: #477759;
+}
+.day-lab-like:disabled { cursor: default; opacity: .7; }
+.day-lab-like-count { font-variant-numeric: tabular-nums; }
+.day-lab-thread {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.day-lab-comment-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-lab-comment-list:empty { display: none; }
+.day-lab-comment {
+  padding: 10px 12px;
+  background: var(--tint);
+  border-radius: 12px;
+}
+.day-lab-comment-author { font-size: .9rem; }
+.day-lab-comment-date {
+  margin-left: 8px;
+  color: var(--muted);
+  font-size: .78rem;
+}
+.day-lab-comment-text {
+  margin: 4px 0 0;
+  font-size: .92rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.day-lab-comment-form {
+  display: grid;
+  gap: 8px;
+}
+.day-lab-comment-form .day-lab-comment-name,
+.day-lab-comment-form .day-lab-comment-body {
+  width: 100%;
+  padding: 9px 11px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font: inherit;
+}
+.day-lab-comment-form .day-lab-comment-body {
+  resize: vertical;
+  min-height: 68px;
+}
+.day-lab-comment-form .btn.primary {
+  justify-self: start;
+  padding: 7px 15px;
+  color: #fff;
+  background: var(--green);
+  border: 1px solid var(--green);
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+.day-lab-comment-form .btn.primary:disabled { opacity: .7; cursor: default; }
+.day-lab-comment-status:empty { display: none; }
