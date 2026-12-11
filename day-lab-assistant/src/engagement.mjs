@@ -101,6 +101,51 @@ export async function readTotals(db, today) {
   };
 }
 
+// Owner-only report for /manage/: a daily series, unique visitors and the full
+// per-path ranking. Kept separate from readTotals so the public counter never
+// exposes anything beyond its four numbers.
+export async function readReport(db, today, days = 30) {
+  const [all, uniques, series, pages, comments, likes] = await Promise.all([
+    db.prepare('SELECT COALESCE(SUM(views), 0) AS views FROM site_views').bind().first(),
+    db.prepare('SELECT COUNT(*) AS total FROM site_view_visitors').bind().first(),
+    db.prepare(
+      `SELECT day, SUM(views) AS views FROM site_views
+       WHERE day > date(?, ?) AND day <= ?
+       GROUP BY day ORDER BY day`
+    ).bind(today, '-' + days + ' days', today).all(),
+    db.prepare(
+      `SELECT path, SUM(views) AS views FROM site_views
+       GROUP BY path ORDER BY views DESC, path LIMIT 25`
+    ).bind().all(),
+    db.prepare('SELECT COUNT(*) AS total FROM post_comments WHERE hidden = 0').bind().first(),
+    db.prepare('SELECT COUNT(*) AS total FROM post_likes').bind().first()
+  ]);
+  return {
+    views: Number(all?.views) || 0,
+    uniques: Number(uniques?.total) || 0,
+    comments: Number(comments?.total) || 0,
+    likes: Number(likes?.total) || 0,
+    days,
+    series: (series?.results || []).map(row => ({day: row.day, views: Number(row.views) || 0})),
+    pages: (pages?.results || []).map(row => ({path: row.path, views: Number(row.views) || 0}))
+  };
+}
+
+// The moderation list: newest comments first, including hidden ones so the owner
+// can see what was removed.
+export async function readRecentComments(db, limit = 50) {
+  const {results} = await db.prepare(
+    `SELECT id, post_id AS postId, section, author, body, created_at AS createdAt, hidden
+     FROM post_comments ORDER BY created_at DESC, id LIMIT ?`
+  ).bind(limit).all();
+  return {
+    comments: (results || []).map(row => ({
+      id: row.id, postId: row.postId, section: row.section, author: row.author,
+      body: row.body, createdAt: Number(row.createdAt), hidden: Boolean(row.hidden)
+    }))
+  };
+}
+
 export function readPostQuery(searchParams) {
   return {postId: postId(searchParams.get('postId')), section: section(searchParams.get('section'))};
 }

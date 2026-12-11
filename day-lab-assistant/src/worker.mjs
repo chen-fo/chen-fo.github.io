@@ -7,8 +7,8 @@ import {
 } from './content.mjs';
 import {readSproutUsage, reserveSproutCall, setSproutAllowance, validSproutAllowance} from './sprout-usage.mjs';
 import {
-  EngagementError, hideComment, pruneStatements, readComment, readPostEngagement, readPostQuery, readTotals,
-  readView, recordView, toggleLike, validVisitor, writeComment
+  EngagementError, hideComment, pruneStatements, readComment, readPostEngagement, readPostQuery, readRecentComments,
+  readReport, readTotals, readView, recordView, toggleLike, validVisitor, writeComment
 } from './engagement.mjs';
 
 const encoder = new TextEncoder();
@@ -546,6 +546,25 @@ async function moderateComment(request, env, settings) {
   return json(settings.origin, await hideComment(env.DB, body.commentId));
 }
 
+async function siteReport(request, url, env, settings) {
+  const {identity} = await authenticated(request, env, settings);
+  if (identity.id !== settings.owner) throw new RequestError('forbidden', 403);
+  if (request.method === 'GET') {
+    const value = url.searchParams.get('days') ?? '30';
+    const days = Number(value);
+    if (!['7', '30', '90'].includes(value)) throw invalid();
+    return json(settings.origin, await readReport(env.DB, shanghaiDate.format(Date.now()), days));
+  }
+  throw new RequestError('not_found', 404);
+}
+
+async function manageComments(request, env, settings) {
+  const {identity} = await authenticated(request, env, settings);
+  if (identity.id !== settings.owner) throw new RequestError('forbidden', 403);
+  if (request.method === 'GET') return json(settings.origin, await readRecentComments(env.DB));
+  throw new RequestError('not_found', 404);
+}
+
 async function chat(request, env, settings) {
   const {origin} = settings;
   const body = await bodyJson(request, 65536);
@@ -679,6 +698,8 @@ async function handle(request, env) {
     if (request.method === 'POST' && url.pathname === '/day-lab/admin/comment-hide') {
       return await moderateComment(request, env, settings);
     }
+    if (url.pathname === '/admin/site-report') return await siteReport(request, url, env, settings);
+    if (url.pathname === '/admin/comments') return await manageComments(request, env, settings);
     if (url.pathname === '/admin/sprout-usage') return await manageSproutUsage(request, url, env, settings);
     if (url.pathname.startsWith('/day-lab/admin/')) {
       return await manageDayLab(request, url.pathname, env, settings);

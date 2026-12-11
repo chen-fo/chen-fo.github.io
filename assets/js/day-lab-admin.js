@@ -7,7 +7,8 @@
     post: ['Day Lab posts', 'Day Lab 帖子'],
     playlist: ['Playlists', '歌单'],
     section: ['Sections', '分栏'],
-    sprout: ['Sprout usage', '小芽用量']
+    sprout: ['Sprout usage', '小芽用量'],
+    report: ['Site report', '网站数据']
   };
   const academicPages = new Map([
     ['academic-about', {label: ['About', '关于'], path: '/'}],
@@ -38,18 +39,20 @@
   const workspace = byId('workspace');
   const content = byId('content');
   const usagePanel = byId('sprout-usage');
+  const reportPanel = byId('site-report');
   const workerUrl = document.getElementById('site-assistant')?.dataset.api;
   const chinese = () => window.dayLabLocale?.language === 'zh-CN';
   const text = (en, zh) => chinese() ? zh : en;
   const tr = label => text(...label);
   const usage = window.createSproutUsage?.(usagePanel, chinese);
+  const siteReport = window.createSiteReport?.(reportPanel, chinese);
   const doodleEditor = window.createPlaylistDoodleEditor?.(chinese);
 
   let account, ready, loaded, busy, dirty, current, message, messageError;
   let items = [];
   let academicDefaults = new Map();
   const area = new URLSearchParams(location.search).get('area');
-  let kind = area === 'sprout' ? 'sprout' : area === 'day-lab' ? 'post' : 'academic';
+  let kind = area === 'sprout' ? 'sprout' : area === 'report' ? 'report' : area === 'day-lab' ? 'post' : 'academic';
   let previewVersion = 0;
   const previewUrls = new Set();
 
@@ -438,17 +441,23 @@
     signIn.textContent = text('Sign in with GitHub', '用 GitHub 登录');
     const own = Boolean(ready && account?.viewer?.owner);
     const showUsage = own && kind === 'sprout';
-    const showContent = own && loaded && !showUsage;
+    const showReport = own && kind === 'report';
+    const showContent = own && loaded && !showUsage && !showReport;
     byId('owner').textContent = own ? '@' + account.viewer.login : '';
     workspace.hidden = !own;
     usagePanel.hidden = !showUsage;
+    reportPanel.hidden = !showReport;
     content.hidden = !showContent;
-    byId('recipes').hidden = showUsage;
+    byId('recipes').hidden = showUsage || showReport;
     signIn.hidden = !(ready && account && !account.viewer);
     if (showUsage) {
       if (usage) usage.show(account);
       else usagePanel.textContent = text('Could not load usage. Try refreshing.', '暂时无法读取用量，请刷新重试。');
     } else usage?.hide();
+    if (showReport) {
+      if (siteReport) siteReport.show(account);
+      else reportPanel.textContent = text('Could not load the report. Try refreshing.', '暂时无法读取报告，请刷新重试。');
+    } else siteReport?.hide();
     if (own) {
       tabs.replaceChildren(...Object.entries(areas).map(([key, label]) => {
         const tab = button(tr(label), () => {

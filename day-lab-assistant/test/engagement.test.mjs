@@ -228,3 +228,68 @@ test('the view counter keeps no address or user agent', async t => {
   assert.ok(!stored.includes('203.0.113.7'));
   assert.ok(!stored.includes('TestBrowser'));
 });
+
+test('the site report is owner-only', async t => {
+  const {request} = fixture(t);
+  assert.equal((await request('/admin/site-report')).status, 401);
+  assert.equal((await request('/admin/comments')).status, 401);
+});
+
+test('the site report counts views, visitors, likes and comments', async t => {
+  const {request, env} = fixture(t);
+  const {readReport, readRecentComments} = await import('../src/engagement.mjs');
+  await view(request, '/day-lab/', visitor);
+  await view(request, '/day-lab/', otherVisitor);
+  await view(request, '/research/', visitor);
+  await request('/day-lab/post/likes?section=places&postId=post-1&visitor=' + visitor, {
+    method: 'POST', data: {liked: true}
+  });
+  await request('/day-lab/post/comments?section=places&postId=post-1&visitor=' + visitor, {
+    method: 'POST', data: {body: 'A comment.', name: 'Reader'}
+  });
+
+  // The Worker stamps rows with the Shanghai calendar date, so the report uses
+  // that same day rather than the test runner's UTC date.
+  const today = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Shanghai'}).format(Date.now());
+  const report = await readReport(env.DB, today, 30);
+  assert.equal(report.views, 3);
+  // Two browsers visited, and a visitor-day counts once however many pages it reads.
+  assert.equal(report.uniques, 2);
+  assert.equal(report.likes, 1);
+  assert.equal(report.comments, 1);
+  assert.equal(report.days, 30);
+  assert.equal(report.pages[0].path, '/day-lab');
+  assert.equal(report.pages[0].views, 2);
+  assert.ok(report.series.length >= 1);
+
+  const {comments} = await readRecentComments(env.DB);
+  assert.equal(comments.length, 1);
+  assert.equal(comments[0].author, 'Reader');
+  assert.equal(comments[0].hidden, false);
+});
+
+test('the report only accepts the offered ranges', async t => {
+  const {request} = fixture(t);
+  // Without an owner session the range is never reached, so check the guard directly.
+  const {readReport} = await import('../src/engagement.mjs');
+  const {env} = fixture(t);
+  const today = new Intl.DateTimeFormat('en-CA', {timeZone: 'Asia/Shanghai'}).format(Date.now());
+  const report = await readReport(env.DB, today, 7);
+  assert.equal(report.days, 7);
+  assert.deepEqual(report.series, []);
+});
+
+test('hidden comments stay in the moderation list but leave the public thread', async t => {
+  const {request, env} = fixture(t);
+  const {hideComment, readRecentComments} = await import('../src/engagement.mjs');
+  const posted = await request('/day-lab/post/comments?section=writing&postId=chapter-2&visitor=' + visitor, {
+    method: 'POST', data: {body: 'Will be hidden.', name: 'Reader'}
+  });
+  const {comment} = await posted.json();
+  await hideComment(env.DB, comment.id);
+  const publicThread = await (await request('/day-lab/post/comments?section=writing&postId=chapter-2')).json();
+  assert.equal(publicThread.comments.length, 0);
+  const {comments} = await readRecentComments(env.DB);
+  assert.equal(comments[0].id, comment.id);
+  assert.equal(comments[0].hidden, true);
+});

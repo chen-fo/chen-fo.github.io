@@ -25,6 +25,7 @@ sitemap: false
       <form class="admin-editor" id="day-lab-admin-editor"></form>
     </div>
     <section class="admin-editor sprout-usage" id="day-lab-admin-sprout-usage" aria-labelledby="sprout-usage-title" hidden></section>
+    <section class="admin-editor site-report" id="day-lab-admin-site-report" aria-labelledby="site-report-title" hidden></section>
   </div>
   <dialog class="admin-preview" id="day-lab-admin-preview" aria-labelledby="day-lab-admin-preview-title">
     <header class="admin-heading">
@@ -36,5 +37,6 @@ sitemap: false
   <noscript><p>Enable JavaScript to open the publishing workspace. 请启用 JavaScript 打开发布后台。</p></noscript>
 </section>
 <script src="{{ '/assets/js/sprout-usage-admin.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+<script src="{{ '/assets/js/site-report-admin.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ '/assets/js/playlist-doodle-admin.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
 <script src="{{ '/assets/js/day-lab-admin.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
