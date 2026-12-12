@@ -1,11 +1,12 @@
 (() => {
   'use strict';
 
-  // Background music for the Day Lab pages. The track plays through YouTube's
-  // privacy-enhanced embed, which plays in full without a sign-in. The player is
-  // created on the first click, so no third-party script or cookie loads on a
-  // normal page view. The disc and the video stay in sync both ways: our control
-  // drives play/pause, and pausing inside YouTube's own controls updates ours.
+  // Background music for the Day Lab pages, played through YouTube's
+  // privacy-enhanced embed. Only the audio is used: the video frame is clipped to
+  // the player's own control strip, so the transport controls stay reachable while
+  // the picture is hidden. The player is created on the first click, and the
+  // position is remembered across Day Lab pages so the track carries on instead of
+  // restarting.
   const root = document.querySelector('[data-day-lab-audio]');
   if (!root) return;
 
@@ -31,11 +32,33 @@
   let visible = false;
   let playing = false;
   let apiPromise = null;
+  // The point the track should resume from, carried between pages.
+  let resumeAt = Number.isFinite(remembered?.at) ? remembered.at : 0;
+  let clock = null;
 
-  function save() {
+  function save(extra = {}) {
     try {
-      window.localStorage.setItem(storageKey, JSON.stringify({visible, playing}));
+      window.localStorage.setItem(storageKey, JSON.stringify({
+        visible, playing, at: resumeAt, ...extra
+      }));
     } catch { /* The choice lasts for this page. */ }
+  }
+
+  // Track the position locally so a page change can resume close to where it left
+  // off, even though the player itself is torn down with the page.
+  function startClock() {
+    stopClock();
+    const startedAt = Date.now();
+    const from = player && ready ? player.getCurrentTime() : resumeAt;
+    clock = setInterval(() => {
+      resumeAt = from + (Date.now() - startedAt) / 1000;
+      save();
+    }, 1000);
+  }
+
+  function stopClock() {
+    if (clock) clearInterval(clock);
+    clock = null;
   }
 
   function draw() {
@@ -49,7 +72,6 @@
     root.dataset.playing = String(active);
   }
 
-  // Loads the IFrame API once and resolves when it is ready to accept players.
   function loadApi() {
     if (apiPromise) return apiPromise;
     apiPromise = new Promise((resolve, reject) => {
@@ -85,24 +107,31 @@
           rel: 0,
           modestbranding: 1,
           playsinline: 1,
+          controls: 1,
+          disablekb: 1,
           origin: location.origin
         },
         events: {
           onReady: () => {
             ready = true;
+            if (resumeAt > 1) player.seekTo(resumeAt, true);
             resolve();
           },
-          // Keep our control honest when playback changes from inside the video.
           onStateChange: event => {
             if (event.data === YT.PlayerState.PLAYING) {
               playing = true;
-              save();
-              draw();
-            } else if (event.data === YT.PlayerState.PAUSED || event.data === YT.PlayerState.ENDED) {
+              startClock();
+            } else if (event.data === YT.PlayerState.PAUSED) {
               playing = false;
-              save();
-              draw();
+              resumeAt = player?.getCurrentTime?.() ?? resumeAt;
+              stopClock();
+            } else if (event.data === YT.PlayerState.ENDED) {
+              playing = false;
+              resumeAt = 0;
+              stopClock();
             }
+            save();
+            draw();
           }
         }
       });
@@ -113,6 +142,7 @@
   function mountFallback() {
     const src = new URL('https://www.youtube-nocookie.com/embed/' + videoId);
     src.searchParams.set('autoplay', '1');
+    src.searchParams.set('start', String(Math.floor(resumeAt)));
     src.searchParams.set('rel', '0');
     src.searchParams.set('modestbranding', '1');
     src.searchParams.set('playsinline', '1');
@@ -143,15 +173,19 @@
       }
     }
     if (player && ready) player.playVideo();
-    else if (!player) playing = true;
     playing = true;
+    startClock();
     save();
     draw();
   }
 
   function hide() {
     visible = false;
-    if (player && ready) player.pauseVideo();
+    if (player && ready) {
+      resumeAt = player.getCurrentTime?.() ?? resumeAt;
+      player.pauseVideo();
+    }
+    stopClock();
     stage.hidden = true;
     playing = false;
     save();
@@ -161,27 +195,37 @@
   function play() {
     if (player && ready) player.playVideo();
     playing = true;
+    startClock();
     save();
     draw();
   }
 
   function pause() {
-    if (player && ready) player.pauseVideo();
+    if (player && ready) {
+      resumeAt = player.getCurrentTime?.() ?? resumeAt;
+      player.pauseVideo();
+    }
+    stopClock();
     playing = false;
     save();
     draw();
   }
 
   toggle?.addEventListener('click', () => {
-    if (!visible) {
-      show();
-    } else if (playing) {
-      pause();
-    } else {
-      play();
-    }
+    if (!visible) show();
+    else if (playing) pause();
+    else play();
   });
   close?.addEventListener('click', hide);
+
+  // Leaving the page pauses the local player but keeps the position, so the next
+  // Day Lab page can pick the track up where it stopped.
+  window.addEventListener('pagehide', () => {
+    if (player && ready && playing) {
+      resumeAt = player.getCurrentTime?.() ?? resumeAt;
+      save();
+    }
+  });
 
   stage.hidden = true;
   draw();
