@@ -87,11 +87,6 @@
     'Comment posted.': '留言已发表。',
     'Could not post. Your draft is still here.': '发表失败，草稿已保留。',
     'You have posted several comments just now. Try again later.': '你刚刚发表了好几条留言，请稍后再试。',
-    'Background music': '背景音乐',
-    'Now playing': '正在播放',
-    'Play background music': '播放背景音乐',
-    'Hide the music player': '收起播放器',
-    'Close the music player': '关闭播放器',
   };
 
   const categories = {
