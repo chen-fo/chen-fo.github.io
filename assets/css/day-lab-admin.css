@@ -246,3 +246,21 @@ main:has(.day-lab-admin) { width: min(100%, 1000px); }
 @media (max-width: 460px) {
   .admin-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
 }
+
+/* Preview of the shared photo gallery. */
+.admin-preview-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 10px;
+}
+.admin-preview-gallery figure { margin: 0; }
+.admin-preview-gallery img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+}
+.admin-preview-gallery:has(figure:only-child) { grid-template-columns: 1fr; }
+.admin-preview-gallery:has(figure:only-child) img { aspect-ratio: 4 / 3; object-fit: contain; }
+.admin-preview-gallery:has(figure:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }

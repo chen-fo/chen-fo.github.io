@@ -168,6 +168,31 @@
     return frame;
   }
 
+  // The shared gallery under a post body. The grid follows the picture count the
+  // way a photo feed does: one wide, two side by side, then rows of three up to
+  // nine. Captions sit under the grid in the order the pictures appear.
+  function gallery(entries) {
+    const pictures = (entries || []).filter(entry => url(entry.url));
+    if (!pictures.length) return null;
+    const block = element('div', 'day-lab-gallery');
+    block.dataset.count = String(Math.min(pictures.length, 9));
+    const grid = element('div', 'day-lab-gallery-grid');
+    const captions = [];
+    for (const entry of pictures.slice(0, 9)) {
+      const picture = image(entry.url);
+      picture.alt = entry.alt || '';
+      grid.append(picture);
+      if (entry.text) captions.push(entry.text);
+    }
+    block.append(grid);
+    if (captions.length) {
+      const list = element('div', 'day-lab-gallery-captions');
+      for (const caption of captions) list.append(element('p', 'muted', caption));
+      block.append(list);
+    }
+    return block;
+  }
+
   function renderBlock(block) {
     if (block.type === 'heading') return element('h3', '', block.text);
     if (block.type === 'text') return element('p', 'day-lab-post-text', block.text);
@@ -224,6 +249,9 @@
       if (node) content.append(node);
     }
     article.append(content);
+    // The gallery is shared by both languages and always sits below the body.
+    const pictures = gallery(data.images);
+    if (pictures) article.append(pictures);
     const engagement = window.dayLabEngagement && posts.dataset.dayLabPosts
       ? window.dayLabEngagement.post({id, section: posts.dataset.dayLabPosts})
       : null;

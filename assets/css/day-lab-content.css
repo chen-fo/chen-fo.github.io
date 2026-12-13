@@ -82,7 +82,7 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
   flex-wrap: wrap;
   gap: 8px;
 }
-.day-lab-like, .day-lab-comment-toggle {
+.day-lab-like {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -94,6 +94,13 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
   font: inherit;
   font-size: .86rem;
   cursor: pointer;
+}
+.day-lab-comment-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 4px;
+  color: var(--muted);
+  font-size: .86rem;
 }
 .day-lab-like[aria-pressed="true"] {
   background: var(--tint);
@@ -161,3 +168,45 @@ html:lang(zh) .day-lab-bilingual > [lang="en"] { display: none; }
 }
 .day-lab-comment-form .btn.primary:disabled { opacity: .7; cursor: default; }
 .day-lab-comment-status:empty { display: none; }
+
+/* Shared photo gallery under a post body. The column count follows the picture
+   count, so one photo reads wide and nine fill a square grid. */
+.day-lab-gallery { margin-top: 14px; }
+.day-lab-gallery-grid {
+  display: grid;
+  gap: 4px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.day-lab-gallery-grid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--tint);
+}
+.day-lab-gallery[data-count="1"] .day-lab-gallery-grid { grid-template-columns: 1fr; }
+.day-lab-gallery[data-count="1"] .day-lab-gallery-grid img {
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: var(--tint);
+}
+.day-lab-gallery[data-count="2"] .day-lab-gallery-grid { grid-template-columns: repeat(2, 1fr); }
+.day-lab-gallery[data-count="2"] .day-lab-gallery-grid img { aspect-ratio: 1; }
+.day-lab-gallery:is([data-count="3"], [data-count="4"], [data-count="5"],
+  [data-count="6"], [data-count="7"], [data-count="8"], [data-count="9"]) .day-lab-gallery-grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.day-lab-gallery:is([data-count="3"], [data-count="4"], [data-count="5"],
+  [data-count="6"], [data-count="7"], [data-count="8"], [data-count="9"]) .day-lab-gallery-grid img {
+  aspect-ratio: 1;
+}
+/* Four photos read better as a square than as a row of three plus one. */
+.day-lab-gallery[data-count="4"] .day-lab-gallery-grid { grid-template-columns: repeat(2, 1fr); }
+.day-lab-gallery-captions {
+  display: grid;
+  gap: 4px;
+  margin-top: 7px;
+  font-size: .86rem;
+}
+.day-lab-gallery-captions p { margin: 0; }
