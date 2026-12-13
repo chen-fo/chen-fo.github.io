@@ -199,7 +199,7 @@
     }
 
     async function load() {
-      if (loaded) return;
+      if (loaded) return true;
       loaded = true;
       try {
         const visitor = visitorId();
@@ -207,9 +207,10 @@
           (visitor ? '&visitor=' + encodeURIComponent(visitor) : '')));
       } catch {
         loaded = false;
-        return;
+        return false;
       }
       draw();
+      return true;
     }
 
     like.addEventListener('click', async () => {
@@ -250,6 +251,9 @@
       submit.disabled = true;
       status.textContent = t('Posting…');
       try {
+        // Make sure earlier comments are on screen before adding this one, so the
+        // thread reads in order rather than showing only the newest entry.
+        await load();
         const result = await call('/day-lab/post/comments' + query(section, id) + '&visitor=' + encodeURIComponent(visitor), {
           method: 'POST', body: {body: typed, name: signature}
         });
