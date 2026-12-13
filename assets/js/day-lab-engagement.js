@@ -274,13 +274,14 @@
     });
 
     // Opening the post is the signal to fetch. The wrapper is built before it is
-    // inserted into the page, so an observer cannot be attached yet; the renderer
-    // calls `start` once the post is in the document instead.
-    const owner = wrapper.closest('details');
-    owner?.addEventListener('toggle', () => { if (owner.open) load(); });
-
+    // inserted into the page, so `closest('details')` is still null at this point;
+    // the renderer calls `start` once the post is in the document, and that is
+    // where the owner is looked up.
     function start() {
-      if (!owner?.open) return;
+      const owner = wrapper.closest('details');
+      if (!owner) return;
+      owner.addEventListener('toggle', () => { if (owner.open) load(); });
+      if (!owner.open) return;
       if (typeof IntersectionObserver !== 'function') {
         load();
         return;
