@@ -35,6 +35,14 @@
     {% if page.permalink == '/manage/' %}
       <script src="{{ '/assets/js/academic-content.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
     {% else %}
+      {% if site.site_assistant_api %}
+      {%- comment -%}
+        Deferred scripts run in document order, and the content script asks for
+        window.dayLabEngagement while it renders each post. Load the engine first
+        or the comment thread never mounts.
+      {%- endcomment -%}
+      <script src="{{ '/assets/js/day-lab-engagement.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
+      {% endif %}
       <script src="{{ '/assets/js/day-lab-content.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
     {% endif %}
     <noscript><style>.requires-js { display: none !important; }</style></noscript>
@@ -81,8 +89,5 @@
         </footer>
       {% endunless %}
     </main>
-    {% if site.site_assistant_api %}
-    <script src="{{ '/assets/js/day-lab-engagement.js' | relative_url }}?v={{ site.time | date: '%s' }}" defer></script>
-    {% endif %}
   </body>
 </html>
