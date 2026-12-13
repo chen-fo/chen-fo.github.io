@@ -142,6 +142,17 @@ function blockData(value, publish, academic) {
   });
 }
 
+// One gallery per post, shared by both languages and shown under the body.
+// The limit matches a nine-square layout.
+const maxPostImages = 9;
+
+function postImages(value, publish) {
+  return entries(value ?? [], maxPostImages).map(item => {
+    const {url, alt, text} = record(item);
+    return {url: image(url, publish), alt: field(alt, 500), text: field(text, 500)};
+  });
+}
+
 function trackData(value, publish) {
   const usedIds = new Set();
   return entries(value, 100).map(item => {
@@ -219,7 +230,12 @@ function normalizeData(kind, id, data, publish) {
   requireValid(academic ? section === id : !academicPages.has(section));
   return {
     section, title, titleZh, cover: image(data.cover), coverAlt: field(data.coverAlt, 500),
-    blocks: blockData(data.blocks, publish, academic), blocksZh: blockData(data.blocksZh, publish, academic), order,
+    // English is the primary body. `blocksZh` holds the translation.
+    blocks: blockData(data.blocks, publish, academic),
+    blocksZh: blockData(data.blocksZh, publish, academic),
+    // One shared gallery per post, shown below the body in both languages.
+    images: postImages(data.images, publish),
+    order,
     ...(id === 'academic-about' ? {address: field(data.address, 1000)} : {})
   };
 }

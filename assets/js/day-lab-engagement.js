@@ -150,14 +150,12 @@
     const likeCount = element('span', 'day-lab-like-count');
     like.append(element('span', 'day-lab-like-icon', '👍'), likeCount);
     toolbar.append(like);
-    const summary = element('button', 'day-lab-comment-toggle');
-    summary.type = 'button';
-    summary.hidden = true;
+    // A plain count, not a toggle: the thread below is always open.
+    const summary = element('span', 'day-lab-comment-count');
     toolbar.append(summary);
     wrapper.append(toolbar);
 
     const thread = element('div', 'day-lab-thread');
-    thread.hidden = true;
     const list = element('ol', 'day-lab-comment-list');
     const form = element('form', 'day-lab-comment-form');
     const name = element('input', 'day-lab-comment-name');
@@ -189,8 +187,8 @@
       const total = state.comments.length;
       summary.textContent = total
         ? (locale?.language === 'zh-CN' ? `${total} 条留言` : `${total} ${total === 1 ? 'comment' : 'comments'}`)
-        : t('Leave a comment');
-      summary.hidden = false;
+        : '';
+      summary.hidden = !total;
       list.replaceChildren(...state.comments.map(comment => {
         const item = element('li', 'day-lab-comment');
         item.append(element('strong', 'day-lab-comment-author', comment.author),
@@ -230,14 +228,6 @@
       } catch { /* The previous state stays visible. */ } finally {
         busy = false;
         like.disabled = false;
-      }
-    });
-
-    summary.addEventListener('click', async () => {
-      thread.hidden = !thread.hidden;
-      if (!thread.hidden) {
-        await load();
-        body.focus({preventScroll: true});
       }
     });
 

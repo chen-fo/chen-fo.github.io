@@ -293,3 +293,39 @@ test('hidden comments stay in the moderation list but leave the public thread', 
   assert.equal(comments[0].id, comment.id);
   assert.equal(comments[0].hidden, true);
 });
+
+test('a post keeps one shared photo gallery, capped at nine', async t => {
+  const {request, env} = fixture(t);
+  const {writeOwnerContent, readPublishedContent} = await import('../src/content.mjs');
+  const photo = index => ({url: '/day-lab/image/0000000' + index + '-0000-4000-8000-000000000000',
+    alt: 'Photo ' + index, text: ''});
+  const save = (images) => writeOwnerContent(env.DB, {
+    id: 'river-walk', kind: 'post', action: 'publish',
+    data: {section: 'places', title: 'River walk',
+      blocks: [{type: 'text', text: 'A walk by the river.'}],
+      blocksZh: [{type: 'text', text: '河边散步。'}],
+      images}
+  });
+
+  // Ten photos are rejected outright rather than silently trimmed.
+  await assert.rejects(() => save(Array.from({length: 10}, (_, i) => photo(i))));
+
+  await save([photo(1), photo(2)]);
+  const [post] = (await readPublishedContent(env.DB, 'places')).items;
+  assert.equal(post.data.images.length, 2);
+  assert.equal(post.data.images[0].alt, 'Photo 1');
+  // The body stays English; the Chinese translation is kept separately.
+  assert.equal(post.data.blocks[0].text, 'A walk by the river.');
+  assert.equal(post.data.blocksZh[0].text, '河边散步。');
+});
+
+test('a post without photos has no gallery and still publishes', async t => {
+  const {env} = fixture(t);
+  const {writeOwnerContent, readPublishedContent} = await import('../src/content.mjs');
+  await writeOwnerContent(env.DB, {
+    id: 'plain-note', kind: 'post', action: 'publish',
+    data: {section: 'writing', title: 'Plain note', blocks: [{type: 'text', text: 'No pictures.'}]}
+  });
+  const [post] = (await readPublishedContent(env.DB, 'writing')).items;
+  assert.deepEqual(post.data.images, []);
+});

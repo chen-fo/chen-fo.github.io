@@ -127,7 +127,7 @@
     const order = Math.max(0, ...items.filter(item => item.kind === kind).map(item => Number(item.data.order) || 0)) + 1;
     const section = items.find(item => item.kind === 'section' && item.id === 'places')?.id || 'places';
     const data = {
-      post: {section, blocks: [{type: 'text', text: ''}], blocksZh: [], order},
+      post: {section, blocks: [{type: 'text', text: ''}], blocksZh: [], images: [], order},
       playlist: {tracks: [], zh: {}, order},
       section: {order}
     };
@@ -302,6 +302,43 @@
     return panel;
   }
 
+  // The shared photo gallery. One list per post, shown below the body in both
+  // languages, capped at nine pictures.
+  function postImages(data) {
+    const panel = node('section', null, 'admin-part');
+    const heading = node('h3', text('Photos (shown below the body)', '图片（显示在正文下方）'));
+    panel.append(heading);
+    const images = data.images ??= [];
+    panel.append(node('p', text(
+      'These photos are shared by both languages. Up to 9; the layout adjusts to the count.',
+      '这些图片由中英文共用，最多 9 张，排版会按数量自动调整。'), 'admin-block-note muted'));
+
+    images.forEach((image, index) => {
+      const row = sortableRow(images, index, text('Photo', '图片') + ' ' + (index + 1));
+      row.append(
+        imageField(image, 'url', ['Image address', '图片地址'], 'alt', ['Image description', '图片替代文字']),
+        field(['Visible caption', '图片下方说明'], image, 'text', {maxLength: 500})
+      );
+      panel.append(row);
+    });
+
+    const actions = node('div', null, 'admin-actions');
+    const add = button(text('+ Add photo', '+ 添加图片'), () => {
+      images.push({url: '', alt: '', text: ''});
+      changed();
+      renderEditor();
+      const rows = editor.querySelectorAll('.admin-part')[2]?.querySelectorAll('.admin-repeat');
+      rows?.[rows.length - 1]?.querySelector('input')?.focus();
+    });
+    add.disabled = images.length >= 9;
+    actions.append(add);
+    if (images.length >= 9) {
+      actions.append(node('p', text('Nine photos is the limit.', '最多 9 张图片。'), 'admin-block-note muted'));
+    }
+    panel.append(actions);
+    return panel;
+  }
+
   function postFields(data) {
     if (kind === 'academic') {
       const page = academicPages.get(current.id);
@@ -324,8 +361,9 @@
       titleFields(data),
       columns(field(['Section', '分栏'], data, 'section', {choices: sectionChoices}), orderField(data)),
       imageField(data, 'cover', ['Cover image address', '封面图片地址'], 'coverAlt', ['Cover description', '封面说明']),
-      postBlocks(data, 'blocks', ['English body', '英文正文']),
-      postBlocks(data, 'blocksZh', ['Chinese body', '中文正文'])
+      postBlocks(data, 'blocks', ['Body (English)', '正文（英文）']),
+      postImages(data),
+      postBlocks(data, 'blocksZh', ['Chinese translation (optional)', '中文翻译（可选）'])
     ];
   }
 
@@ -495,6 +533,9 @@
       for (const key of ['blocks', 'blocksZh']) {
         data[key] = data[key].filter(block => block.url?.trim() || block.text?.trim() || block.alt?.trim());
       }
+      data.images = (data.images || [])
+        .filter(photo => photo.url?.trim() || photo.alt?.trim() || photo.text?.trim())
+        .slice(0, 9);
     }
     if (current.kind === 'playlist') {
       data.tracks = data.tracks.filter(track => track.title?.trim() || track.url?.trim() ||
@@ -629,6 +670,13 @@
           paragraph.append(link);
           preview.append(paragraph);
         }
+      }
+      // The gallery is shared by both languages and sits under the body.
+      const photos = (data.images || []).filter(photo => safeUrl(photo.url, true));
+      if (photos.length) {
+        const gallery = node('div', 'admin-preview-gallery');
+        for (const photo of photos.slice(0, 9)) addPreviewImage(gallery, photo.url, photo.alt, photo.text);
+        preview.append(gallery);
       }
     }
     if (current.kind === 'playlist') {
