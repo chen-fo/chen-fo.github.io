@@ -299,6 +299,8 @@
       .filter(item => item.kind === 'post' && item.data.section === contentSection)
       .sort((a, b) => (a.data.order ?? 0) - (b.data.order ?? 0));
     posts.replaceChildren(...entries.map(entry => renderPost(entry, open.get('post-' + entry.id) ?? (contentSection === 'places'))));
+    // The comment engine needs the posts in the document before it can watch them.
+    for (const engagement of posts.querySelectorAll('.day-lab-engagement')) engagement.start?.();
     syncEmpty();
   }
 

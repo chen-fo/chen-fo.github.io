@@ -273,22 +273,27 @@
       }
     });
 
-    // Opening the post is the signal to fetch. Posts that are already open on the
-    // Daily page wait until they scroll into view, so a long page stays cheap.
+    // Opening the post is the signal to fetch. The wrapper is built before it is
+    // inserted into the page, so an observer cannot be attached yet; the renderer
+    // calls `start` once the post is in the document instead.
     const owner = wrapper.closest('details');
     owner?.addEventListener('toggle', () => { if (owner.open) load(); });
-    if (owner?.open) {
-      if (typeof IntersectionObserver === 'function') {
-        const observer = new IntersectionObserver(entries => {
-          if (!entries.some(entry => entry.isIntersecting)) return;
-          observer.disconnect();
-          load();
-        }, {rootMargin: '200px'});
-        observer.observe(wrapper);
-      } else {
+
+    function start() {
+      if (!owner?.open) return;
+      if (typeof IntersectionObserver !== 'function') {
         load();
+        return;
       }
+      const observer = new IntersectionObserver(entries => {
+        if (!entries.some(entry => entry.isIntersecting)) return;
+        observer.disconnect();
+        load();
+      }, {rootMargin: '200px'});
+      observer.observe(wrapper);
     }
+
+    wrapper.start = start;
     draw();
     return wrapper;
   }
